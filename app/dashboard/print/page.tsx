@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { Product } from '@/types/database'
 import PrintExportModal from '@/components/PrintExportModal'
+import ThemeToggle from '@/components/ThemeToggle'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 
 export default function DashboardPrintPage() {
@@ -27,20 +28,21 @@ export default function DashboardPrintPage() {
   }, [supabase])
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 p-4 sm:p-8 space-y-4">
+    <div className="min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] p-4 sm:p-8 space-y-4 transition-colors duration-200">
       <div className="max-w-5xl mx-auto flex items-center justify-between">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 text-xs text-zinc-400 hover:text-white bg-[#18181b] border border-[#27272a] px-3.5 py-2 rounded-xl transition-colors"
+          className="inline-flex items-center gap-2 text-xs text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 px-3.5 py-2 rounded-xl transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Dashboard&apos;a Dön</span>
         </Link>
+        <ThemeToggle />
       </div>
 
       {loading ? (
-        <div className="py-24 flex flex-col items-center justify-center gap-3 text-zinc-400">
-          <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+        <div className="py-24 flex flex-col items-center justify-center gap-3 text-[#6e6e73] dark:text-zinc-400">
+          <Loader2 className="w-6 h-6 animate-spin text-[#10b981]" />
           <span className="text-xs">Ürün listesi yükleniyor...</span>
         </div>
       ) : (

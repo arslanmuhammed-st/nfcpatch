@@ -417,18 +417,18 @@ export default function PrintExportModal({
   if (!isOpen && !standalone) return null
 
   const content = (
-    <div className="bg-[#18181b] border border-[#27272a] rounded-2xl w-full max-w-5xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+    <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-5xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
       {/* Header */}
-      <div className="px-6 py-4 border-b border-[#27272a] flex items-center justify-between bg-zinc-900/50">
+      <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between bg-[#f5f5f7]/80 dark:bg-zinc-900/50">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-[#10b981] flex items-center justify-center">
             <Printer className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">
+            <h2 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
               Matbaa Baskı Çıktısı (PDF &amp; CSV)
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
               96mm × 96mm (`272.13pt × 272.13pt`) çok sayfalı vektörel/yüksek çözünürlüklü baskı motoru
             </p>
           </div>
@@ -437,7 +437,7 @@ export default function PrintExportModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1.5 rounded-lg hover:bg-black/[0.05] dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -449,19 +449,19 @@ export default function PrintExportModal({
         {/* Left Column: Range Selector & Calibration Sliders */}
         <div className="lg:col-span-6 space-y-5">
           {/* 1. Product Range Selector */}
-          <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-4 space-y-4">
+          <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-zinc-300">
                 1. Ürün Aralığı ve Filtre
               </h3>
-              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[#10b981] border border-emerald-200 dark:border-emerald-500/20">
                 {filteredProducts.length} Kart Seçili
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">
+                <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
                   Başlangıç Kodu (Örn: 0001)
                 </label>
                 <input
@@ -469,11 +469,11 @@ export default function PrintExportModal({
                   value={startCode}
                   onChange={(e) => setStartCode(e.target.value)}
                   placeholder="0001"
-                  className="w-full bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-emerald-500 focus:outline-none"
+                  className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono focus:border-[#10b981] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">
+                <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
                   Bitiş Kodu (Örn: 0100)
                 </label>
                 <input
@@ -481,14 +481,14 @@ export default function PrintExportModal({
                   value={endCode}
                   onChange={(e) => setEndCode(e.target.value)}
                   placeholder="0100"
-                  className="w-full bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-emerald-500 focus:outline-none"
+                  className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono focus:border-[#10b981] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">
+                <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
                   Durum Filtresi
                 </label>
                 <select
@@ -502,7 +502,7 @@ export default function PrintExportModal({
                         | 'disabled'
                     )
                   }
-                  className="w-full bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-[#1d1d1f] dark:text-[#fafafa] focus:border-[#10b981] focus:outline-none"
                 >
                   <option value="all">Tümü (All)</option>
                   <option value="unassigned">Boşta (Unassigned)</option>
@@ -511,7 +511,7 @@ export default function PrintExportModal({
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">
+                <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
                   NFC Çip Tipi
                 </label>
                 <select
@@ -521,7 +521,7 @@ export default function PrintExportModal({
                       e.target.value as 'all' | 'standard' | 'anti_metal'
                     )
                   }
-                  className="w-full bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-[#1d1d1f] dark:text-[#fafafa] focus:border-[#10b981] focus:outline-none"
                 >
                   <option value="all">Tümü</option>
                   <option value="standard">Standart NTAG213</option>
@@ -532,11 +532,11 @@ export default function PrintExportModal({
           </div>
 
           {/* 2. Alignment Calibration Controls */}
-          <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-4 space-y-4">
+          <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-emerald-400" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                <Sliders className="w-4 h-4 text-[#10b981]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-zinc-300">
                   2. QR &amp; Beyaz Kutu Kalibrasyonu (96mm × 96mm)
                 </h3>
               </div>
@@ -544,7 +544,7 @@ export default function PrintExportModal({
                 <button
                   type="button"
                   onClick={handleResetCalibration}
-                  className="inline-flex items-center gap-1 text-[11px] bg-[#18181b] hover:bg-zinc-800 text-zinc-300 border border-[#27272a] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Tam Hiza (22.8mm)</span>
@@ -552,7 +552,7 @@ export default function PrintExportModal({
                 <button
                   type="button"
                   onClick={handlePreset32mm}
-                  className="inline-flex items-center gap-1 text-[11px] bg-[#18181b] hover:bg-zinc-800 text-zinc-300 border border-[#27272a] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                 >
                   <span>32mm × 32mm</span>
                 </button>
@@ -562,8 +562,10 @@ export default function PrintExportModal({
             <div className="space-y-3">
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-400">Yatay Konum — X Offset</span>
-                  <span className="font-mono text-emerald-400">
+                  <span className="text-[#6e6e73] dark:text-zinc-400">
+                    Yatay Konum — X Offset
+                  </span>
+                  <span className="font-mono text-[#10b981] font-medium">
                     {xOffsetMm.toFixed(1)} mm ({(xOffsetMm * PT_PER_MM).toFixed(1)} pt)
                   </span>
                 </div>
@@ -574,14 +576,16 @@ export default function PrintExportModal({
                   step={0.1}
                   value={xOffsetMm}
                   onChange={(e) => setXOffsetMm(parseFloat(e.target.value))}
-                  className="w-full accent-emerald-500 cursor-pointer"
+                  className="w-full accent-[#10b981] cursor-pointer"
                 />
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-400">Dikey Konum — Y Offset (Üstten)</span>
-                  <span className="font-mono text-emerald-400">
+                  <span className="text-[#6e6e73] dark:text-zinc-400">
+                    Dikey Konum — Y Offset (Üstten)
+                  </span>
+                  <span className="font-mono text-[#10b981] font-medium">
                     {yOffsetMm.toFixed(1)} mm ({(yOffsetMm * PT_PER_MM).toFixed(1)} pt)
                   </span>
                 </div>
@@ -592,14 +596,16 @@ export default function PrintExportModal({
                   step={0.1}
                   value={yOffsetMm}
                   onChange={(e) => setYOffsetMm(parseFloat(e.target.value))}
-                  className="w-full accent-emerald-500 cursor-pointer"
+                  className="w-full accent-[#10b981] cursor-pointer"
                 />
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-400">QR &amp; Beyaz Kutu Boyutu</span>
-                  <span className="font-mono text-emerald-400">
+                  <span className="text-[#6e6e73] dark:text-zinc-400">
+                    QR &amp; Beyaz Kutu Boyutu
+                  </span>
+                  <span className="font-mono text-[#10b981] font-medium">
                     {qrBoxSizeMm.toFixed(1)} mm × {qrBoxSizeMm.toFixed(1)} mm (
                     {(qrBoxSizeMm * PT_PER_MM).toFixed(1)} pt)
                   </span>
@@ -611,12 +617,12 @@ export default function PrintExportModal({
                   step={0.1}
                   value={qrBoxSizeMm}
                   onChange={(e) => setQrBoxSizeMm(parseFloat(e.target.value))}
-                  className="w-full accent-emerald-500 cursor-pointer"
+                  className="w-full accent-[#10b981] cursor-pointer"
                 />
               </div>
             </div>
 
-            <div className="text-[11px] text-zinc-500 leading-relaxed bg-[#18181b] border border-[#27272a] rounded-lg p-2.5">
+            <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 leading-relaxed bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg p-2.5">
               Şablondaki örnek QR kodun üzerine tam beyaz örtü kutusu çizilir ve yeni üretilen yüksek hata toleranslı (`Level H`) QR kod bu beyaz alanın ortasına yerleştirilir. Sağ alt köşeye (`x: 235pt, y: 10pt`) `6pt Helvetica` seri numarası (`{previewProduct.display_code}`) basılır.
             </div>
           </div>
@@ -625,14 +631,14 @@ export default function PrintExportModal({
             <div
               className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl text-xs border ${
                 feedback.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                  : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
               }`}
             >
               {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
               )}
               <span>{feedback.message}</span>
             </div>
@@ -644,7 +650,7 @@ export default function PrintExportModal({
               type="button"
               disabled={generatingPdf || filteredProducts.length === 0}
               onClick={handleExportPdf}
-              className="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
               {generatingPdf ? (
                 <>
@@ -663,18 +669,18 @@ export default function PrintExportModal({
               type="button"
               disabled={generatingPdf || filteredProducts.length === 0}
               onClick={handleExportCsv}
-              className="flex items-center justify-center gap-2 bg-[#09090b] hover:bg-zinc-800 disabled:opacity-50 text-zinc-100 border border-[#27272a] font-medium py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-2 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 disabled:opacity-50 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              <FileSpreadsheet className="w-4 h-4 text-[#10b981]" />
               <span>Envanter CSV İndir</span>
             </button>
           </div>
         </div>
 
         {/* Right Column: Live HTML5 Canvas Preview */}
-        <div className="lg:col-span-6 flex flex-col items-center justify-between bg-[#09090b] border border-[#27272a] rounded-xl p-4 space-y-3">
+        <div className="lg:col-span-6 flex flex-col items-center justify-between bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3">
           <div className="w-full flex items-center justify-between text-xs">
-            <span className="font-semibold text-zinc-300">
+            <span className="font-semibold text-[#1d1d1f] dark:text-zinc-300">
               Canlı Kalibrasyon Önizlemesi ({previewProduct.display_code})
             </span>
             {filteredProducts.length > 1 && (
@@ -683,11 +689,11 @@ export default function PrintExportModal({
                   type="button"
                   disabled={previewIndex <= 0}
                   onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}
-                  className="px-2 py-0.5 rounded bg-[#18181b] border border-[#27272a] text-zinc-300 disabled:opacity-40 cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
                 >
                   ‹ Önceki
                 </button>
-                <span className="text-zinc-500 font-mono">
+                <span className="text-[#6e6e73] dark:text-zinc-500 font-mono">
                   {previewIndex + 1}/{filteredProducts.length}
                 </span>
                 <button
@@ -698,7 +704,7 @@ export default function PrintExportModal({
                       Math.min(filteredProducts.length - 1, i + 1)
                     )
                   }
-                  className="px-2 py-0.5 rounded bg-[#18181b] border border-[#27272a] text-zinc-300 disabled:opacity-40 cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
                 >
                   Sonraki ›
                 </button>
@@ -706,7 +712,7 @@ export default function PrintExportModal({
             )}
           </div>
 
-          <div className="relative w-full max-w-[380px] aspect-square rounded-xl overflow-hidden border border-[#27272a] bg-zinc-950 shadow-inner flex items-center justify-center">
+          <div className="relative w-full max-w-[380px] aspect-square rounded-xl overflow-hidden border border-black/[0.08] dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner flex items-center justify-center">
             <canvas
               ref={canvasRef}
               width={CANVAS_PX}
@@ -715,16 +721,16 @@ export default function PrintExportModal({
             />
           </div>
 
-          <div className="w-full bg-[#18181b] border border-emerald-500/25 rounded-xl p-3 space-y-1">
+          <div className="w-full bg-white dark:bg-[#18181b] border border-emerald-200 dark:border-emerald-500/25 rounded-xl p-3 space-y-1">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-zinc-400 font-medium">
+              <span className="text-[#6e6e73] dark:text-zinc-400 font-medium">
                 QR Kod İçeriği (Kalıcı Baskı URL):
               </span>
-              <span className="text-emerald-400 font-semibold">
+              <span className="text-[#10b981] font-semibold">
                 96mm × 96mm (1:1)
               </span>
             </div>
-            <div className="font-mono text-xs text-emerald-300 break-all">
+            <div className="font-mono text-xs text-[#059669] dark:text-emerald-300 break-all">
               https://nfcpatch.link/r/{previewProduct.product_code}
             </div>
           </div>
@@ -735,14 +741,14 @@ export default function PrintExportModal({
 
   if (standalone) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-zinc-100 p-4 sm:p-8 flex flex-col items-center justify-center">
+      <div className="min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] p-4 sm:p-8 flex flex-col items-center justify-center">
         {content}
       </div>
     )
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
       {content}
     </div>
   )

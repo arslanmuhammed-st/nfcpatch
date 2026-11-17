@@ -12,8 +12,8 @@ import {
   getProductBusiness,
 } from '@/types/database'
 import PrintExportModal from '@/components/PrintExportModal'
+import ThemeToggle from '@/components/ThemeToggle'
 import {
-  Wifi,
   LogOut,
   PlusCircle,
   Zap,
@@ -576,23 +576,23 @@ export default function DashboardPage() {
   function renderStatusBadge(status: ProductStatus) {
     if (status === 'active') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] dark:bg-emerald-400" />
           Aktif
         </span>
       )
     }
     if (status === 'unassigned') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 dark:bg-[#f59e0b]/10 text-amber-700 dark:text-[#f59e0b] border border-amber-200 dark:border-[#f59e0b]/25">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
           Boşta
         </span>
       )
     }
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
-        <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">
+        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
         Pasif
       </span>
     )
@@ -603,24 +603,24 @@ export default function DashboardPage() {
   ).replace(/\/$/, '')
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] flex flex-col transition-colors duration-200">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-[#09090b]/90 backdrop-blur-md border-b border-[#27272a]">
+      <header className="sticky top-0 z-30 bg-white/80 dark:bg-[#09090b]/90 backdrop-blur-xl border-b border-black/[0.08] dark:border-zinc-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <Wifi className="w-5 h-5" />
-            </div>
-            <div>
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.png"
+              alt="NFCPATCH"
+              className="h-9 w-auto drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+            />
+            <div className="hidden sm:block border-l border-black/[0.08] dark:border-zinc-800 pl-3">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-base tracking-tight text-white">
-                  NFCPATCH
-                </span>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#18181b] border border-[#27272a] text-zinc-400">
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
                   Admin
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-500 hidden sm:block">
+              <p className="text-[11px] text-[#6e6e73] dark:text-zinc-500 mt-0.5">
                 Dinamik QR &amp; NTAG213 Saha Aktivasyon Paneli
               </p>
             </div>
@@ -630,7 +630,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => openActivateModal()}
-              className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
               <Zap className="w-4 h-4" />
               <span>Hızlı Aktivasyon</span>
@@ -639,30 +639,32 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={openBatchModal}
-              className="inline-flex items-center gap-1.5 bg-[#18181b] hover:bg-zinc-800 text-zinc-100 border border-[#27272a] font-medium px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
-              <PlusCircle className="w-4 h-4 text-emerald-400" />
+              <PlusCircle className="w-4 h-4 text-[#10b981]" />
               <span>Yeni Parti Üret</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsPrintModalOpen(true)}
-              className="inline-flex items-center gap-1.5 bg-[#18181b] hover:bg-zinc-800 text-zinc-100 border border-[#27272a] font-medium px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-emerald-400" />
+              <Printer className="w-4 h-4 text-[#10b981]" />
               <span className="hidden md:inline">Matbaa Baskı Çıktısı</span>
               <span className="md:hidden">Baskı</span>
             </button>
+
+            <ThemeToggle className="rounded-xl" />
 
             <button
               type="button"
               onClick={() => fetchDashboardData(true)}
               title="Verileri Yenile"
-              className="p-2 rounded-xl bg-[#18181b] hover:bg-zinc-800 border border-[#27272a] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors cursor-pointer"
             >
               <RefreshCw
-                className={`w-4 h-4 ${refreshing ? 'animate-spin text-emerald-400' : ''}`}
+                className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#10b981]' : ''}`}
               />
             </button>
 
@@ -670,7 +672,7 @@ export default function DashboardPage() {
               type="button"
               onClick={handleLogout}
               title="Çıkış Yap"
-              className="inline-flex items-center gap-1.5 bg-[#18181b] hover:bg-rose-500/10 hover:border-rose-500/30 hover:text-rose-300 text-zinc-400 border border-[#27272a] px-3 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-200 dark:hover:border-rose-500/30 hover:text-rose-600 dark:hover:text-rose-300 text-[#6e6e73] dark:text-zinc-400 border border-black/[0.08] dark:border-zinc-800 px-3 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline">Çıkış</span>
@@ -683,59 +685,65 @@ export default function DashboardPage() {
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
         {/* 4-Column Responsive KPI Grid */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-4 sm:p-5 flex items-center justify-between">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
             <div className="space-y-1">
-              <p className="text-xs text-zinc-400 font-medium">Toplam Stok</p>
-              <p className="text-2xl sm:text-3xl font-bold text-white font-mono">
+              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
+                Toplam Stok
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#1d1d1f] dark:text-[#fafafa] font-mono">
                 {kpis.total}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-zinc-800/80 border border-[#27272a] flex items-center justify-center text-zinc-300">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#f5f5f7] dark:bg-zinc-800/80 border border-black/[0.08] dark:border-zinc-800 flex items-center justify-center text-[#1d1d1f] dark:text-zinc-300">
               <Package className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-4 sm:p-5 flex items-center justify-between">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
             <div className="space-y-1">
-              <p className="text-xs text-zinc-400 font-medium">Aktif Kartlar</p>
-              <p className="text-2xl sm:text-3xl font-bold text-emerald-400 font-mono">
+              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
+                Aktif Kartlar
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#10b981] font-mono">
                 {kpis.active}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-[#10b981]">
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-4 sm:p-5 flex items-center justify-between">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
             <div className="space-y-1">
-              <p className="text-xs text-zinc-400 font-medium">Boşta Stok</p>
-              <p className="text-2xl sm:text-3xl font-bold text-amber-400 font-mono">
+              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
+                Boşta Stok
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#f59e0b] font-mono">
                 {kpis.unassigned}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-50 dark:bg-[#f59e0b]/10 border border-amber-200 dark:border-[#f59e0b]/20 flex items-center justify-center text-[#f59e0b]">
               <Clock className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-4 sm:p-5 flex items-center justify-between">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
             <div className="space-y-1">
-              <p className="text-xs text-zinc-400 font-medium">
+              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
                 Toplam Okutma
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-white font-mono">
+              <p className="text-2xl sm:text-3xl font-bold text-[#1d1d1f] dark:text-[#fafafa] font-mono">
                 {kpis.scans}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-[#10b981]">
               <BarChart3 className="w-5 h-5" />
             </div>
           </div>
         </section>
 
         {/* Filter Bar & Search */}
-        <section className="bg-[#18181b] border border-[#27272a] rounded-2xl p-4 space-y-4">
+        <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 space-y-4 shadow-xs dark:shadow-none">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* Filter Tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
@@ -759,8 +767,8 @@ export default function DashboardPage() {
                   onClick={() => setActiveTab(tab.key)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     activeTab === tab.key
-                      ? 'bg-emerald-500 text-zinc-950 font-semibold'
-                      : 'bg-[#09090b] text-zinc-400 hover:text-white border border-[#27272a]'
+                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                      : 'bg-[#f5f5f7] dark:bg-[#09090b] text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800'
                   }`}
                 >
                   {tab.label}
@@ -770,19 +778,19 @@ export default function DashboardPage() {
 
             {/* Real-time Search */}
             <div className="relative w-full md:w-80">
-              <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#6e6e73] dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Kod (QR-0001) veya işletme ara..."
-                className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl pl-10 pr-8 py-2 text-xs sm:text-sm text-white placeholder:text-zinc-500"
+                className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl pl-10 pr-8 py-2 text-xs sm:text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73] dark:placeholder:text-zinc-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-zinc-500 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -792,25 +800,25 @@ export default function DashboardPage() {
 
           {/* Loading / Empty States */}
           {loading ? (
-            <div className="py-16 flex flex-col items-center justify-center gap-3 text-zinc-400">
-              <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+            <div className="py-16 flex flex-col items-center justify-center gap-3 text-[#6e6e73] dark:text-zinc-400">
+              <Loader2 className="w-6 h-6 animate-spin text-[#10b981]" />
               <span className="text-xs">Ürün envanteri yükleniyor...</span>
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="py-14 text-center space-y-3 border border-dashed border-[#27272a] rounded-xl bg-[#09090b]/50">
-              <QrCode className="w-8 h-8 text-zinc-600 mx-auto" />
+            <div className="py-14 text-center space-y-3 border border-dashed border-black/[0.12] dark:border-zinc-800 rounded-xl bg-[#f5f5f7]/60 dark:bg-[#09090b]/50">
+              <QrCode className="w-8 h-8 text-[#6e6e73] dark:text-zinc-600 mx-auto" />
               <div className="space-y-1">
-                <p className="text-sm font-medium text-zinc-300">
+                <p className="text-sm font-medium text-[#1d1d1f] dark:text-zinc-300">
                   Gösterilecek ürün bulunamadı
                 </p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-[#6e6e73] dark:text-zinc-500">
                   &ldquo;Yeni Parti Üret&rdquo; butonunu kullanarak ilk QR/NFC ürün partinizi oluşturabilirsiniz.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={openBatchModal}
-                className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4" />
                 <span>Yeni Parti Üret (0001 - 0100)</span>
@@ -819,10 +827,10 @@ export default function DashboardPage() {
           ) : (
             <>
               {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto border border-[#27272a] rounded-xl">
+              <div className="hidden md:block overflow-x-auto border border-black/[0.08] dark:border-zinc-800 rounded-xl">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#09090b] border-b border-[#27272a] text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    <tr className="bg-[#f5f5f7] dark:bg-[#09090b] border-b border-black/[0.08] dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-[#6e6e73] dark:text-zinc-400">
                       <th className="py-3 px-4">Kod</th>
                       <th className="py-3 px-4">NFC Tipi</th>
                       <th className="py-3 px-4">Durum</th>
@@ -830,22 +838,22 @@ export default function DashboardPage() {
                       <th className="py-3 px-4 text-right">İşlemler</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#27272a] text-sm">
+                  <tbody className="divide-y divide-black/[0.06] dark:divide-zinc-800 text-sm">
                     {filteredProducts.map((product) => {
                       const biz = getProductBusiness(product)
                       return (
                         <tr
                           key={product.id}
-                          className="hover:bg-zinc-900/50 transition-colors"
+                          className="hover:bg-[#f5f5f7]/70 dark:hover:bg-zinc-900/50 transition-colors"
                         >
-                          <td className="py-3.5 px-4 font-mono font-semibold text-white">
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
                             <div>{product.display_code}</div>
-                            <div className="text-[11px] text-zinc-500 font-normal">
+                            <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 font-normal">
                               /r/{product.product_code}
                             </div>
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono bg-[#09090b] border border-[#27272a] text-zinc-300">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300">
                               {product.nfc_type === 'anti_metal'
                                 ? 'Anti-Metal'
                                 : 'Standart'}
@@ -857,13 +865,13 @@ export default function DashboardPage() {
                           <td className="py-3.5 px-4 max-w-xs">
                             {biz ? (
                               <div className="space-y-0.5">
-                                <div className="font-medium text-zinc-100 flex items-center gap-1.5">
-                                  <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                <div className="font-medium text-[#1d1d1f] dark:text-zinc-100 flex items-center gap-1.5">
+                                  <Building2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
                                   <span className="truncate">
                                     {biz.business_name}
                                   </span>
                                   {biz.city && (
-                                    <span className="text-[11px] text-zinc-500">
+                                    <span className="text-[11px] text-[#6e6e73] dark:text-zinc-500">
                                       ({biz.city})
                                     </span>
                                   )}
@@ -872,13 +880,13 @@ export default function DashboardPage() {
                                   href={biz.google_review_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-xs text-zinc-400 hover:text-emerald-400 truncate block font-mono"
+                                  className="text-xs text-[#6e6e73] dark:text-zinc-400 hover:text-[#10b981] truncate block font-mono"
                                 >
                                   {biz.google_review_url}
                                 </a>
                               </div>
                             ) : (
-                              <span className="text-xs text-zinc-500 italic">
+                              <span className="text-xs text-[#6e6e73] dark:text-zinc-500 italic">
                                 Henüz işletme atanmadı
                               </span>
                             )}
@@ -889,7 +897,7 @@ export default function DashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() => openActivateModal(product)}
-                                  className="inline-flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                                 >
                                   <Zap className="w-3.5 h-3.5" />
                                   <span>Aktive Et</span>
@@ -899,9 +907,9 @@ export default function DashboardPage() {
                                   <button
                                     type="button"
                                     onClick={() => openEditModal(product)}
-                                    className="inline-flex items-center gap-1 bg-[#09090b] hover:bg-zinc-800 text-zinc-200 border border-[#27272a] px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                                   >
-                                    <Edit3 className="w-3.5 h-3.5 text-zinc-400" />
+                                    <Edit3 className="w-3.5 h-3.5 text-[#6e6e73] dark:text-zinc-400" />
                                     <span>Linki Düzenle</span>
                                   </button>
                                   <button
@@ -910,8 +918,8 @@ export default function DashboardPage() {
                                     onClick={() => handleToggleStatus(product)}
                                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer ${
                                       product.status === 'active'
-                                        ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border-rose-500/25'
-                                        : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/25'
+                                        ? 'bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/25'
+                                        : 'bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/25'
                                     }`}
                                   >
                                     <Power className="w-3.5 h-3.5" />
@@ -927,9 +935,9 @@ export default function DashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => openTestModal(product)}
-                                className="inline-flex items-center gap-1 bg-[#09090b] hover:bg-zinc-800 text-zinc-300 border border-[#27272a] px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                               >
-                                <QrCode className="w-3.5 h-3.5 text-emerald-400" />
+                                <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
                                 <span>Test Et</span>
                               </button>
                             </div>
@@ -948,14 +956,14 @@ export default function DashboardPage() {
                   return (
                     <div
                       key={product.id}
-                      className="bg-[#09090b] border border-[#27272a] rounded-xl p-4 space-y-3"
+                      className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-base text-white">
+                          <span className="font-mono font-bold text-base text-[#1d1d1f] dark:text-[#fafafa]">
                             {product.display_code}
                           </span>
-                          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#18181b] border border-[#27272a] text-zinc-400">
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
                             {product.nfc_type === 'anti_metal'
                               ? 'Anti-Metal'
                               : 'Standart'}
@@ -965,22 +973,22 @@ export default function DashboardPage() {
                       </div>
 
                       {biz ? (
-                        <div className="bg-[#18181b] border border-[#27272a] rounded-lg p-2.5 space-y-1">
-                          <div className="text-xs font-semibold text-white flex items-center gap-1.5">
-                            <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg p-2.5 space-y-1">
+                          <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa] flex items-center gap-1.5">
+                            <Building2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
                             <span>{biz.business_name}</span>
                             {biz.city && (
-                              <span className="text-zinc-500 font-normal">
+                              <span className="text-[#6e6e73] dark:text-zinc-500 font-normal">
                                 ({biz.city})
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-zinc-400 font-mono truncate">
+                          <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400 font-mono truncate">
                             {biz.google_review_url}
                           </p>
                         </div>
                       ) : (
-                        <p className="text-xs text-zinc-500 italic">
+                        <p className="text-xs text-[#6e6e73] dark:text-zinc-500 italic">
                           Henüz bir işletmeye tanımlanmadı (`/r/{product.product_code}`)
                         </p>
                       )}
@@ -990,7 +998,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => openActivateModal(product)}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
                           >
                             <Zap className="w-3.5 h-3.5" />
                             <span>Hemen Aktive Et</span>
@@ -1000,9 +1008,9 @@ export default function DashboardPage() {
                             <button
                               type="button"
                               onClick={() => openEditModal(product)}
-                              className="flex-1 inline-flex items-center justify-center gap-1 bg-[#18181b] hover:bg-zinc-800 text-zinc-200 border border-[#27272a] py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
+                              className="flex-1 inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
                             >
-                              <Edit3 className="w-3.5 h-3.5 text-zinc-400" />
+                              <Edit3 className="w-3.5 h-3.5 text-[#6e6e73] dark:text-zinc-400" />
                               <span>Linki Düzenle</span>
                             </button>
                             <button
@@ -1011,8 +1019,8 @@ export default function DashboardPage() {
                               onClick={() => handleToggleStatus(product)}
                               className={`inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg text-xs border transition-colors cursor-pointer ${
                                 product.status === 'active'
-                                  ? 'bg-rose-500/10 text-rose-300 border-rose-500/25'
-                                  : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                                  ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/25'
+                                  : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/25'
                               }`}
                             >
                               <Power className="w-3.5 h-3.5" />
@@ -1028,9 +1036,9 @@ export default function DashboardPage() {
                         <button
                           type="button"
                           onClick={() => openTestModal(product)}
-                          className="inline-flex items-center justify-center gap-1 bg-[#18181b] hover:bg-zinc-800 text-zinc-300 border border-[#27272a] py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
                         >
-                          <QrCode className="w-3.5 h-3.5 text-emerald-400" />
+                          <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
                           <span>Test Et</span>
                         </button>
                       </div>
@@ -1045,19 +1053,19 @@ export default function DashboardPage() {
 
       {/* MODAL 1: Batch Product & QR Generator ("Yeni Parti Üret") */}
       {isBatchModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="px-6 py-4 border-b border-[#27272a] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <PlusCircle className="w-5 h-5 text-emerald-400" />
-                <h2 className="text-base font-bold text-white">
+                <PlusCircle className="w-5 h-5 text-[#10b981]" />
+                <h2 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
                   Yeni Parti Üret (Toplu Stok)
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setIsBatchModalOpen(false)}
-                className="text-zinc-400 hover:text-white p-1 rounded-lg cursor-pointer"
+                className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1065,15 +1073,15 @@ export default function DashboardPage() {
 
             <form onSubmit={handleGenerateBatch} className="p-6 space-y-4">
               {batchError && (
-                <div className="flex items-start gap-2 bg-rose-500/10 border border-rose-500/30 text-rose-300 p-3 rounded-xl text-xs">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 p-3 rounded-xl text-xs">
+                  <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
                   <span>{batchError}</span>
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                     Başlangıç Numarası
                   </label>
                   <input
@@ -1084,11 +1092,11 @@ export default function DashboardPage() {
                     onChange={(e) =>
                       setBatchStartNum(parseInt(e.target.value, 10) || 1)
                     }
-                    className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white font-mono"
+                    className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                     Üretilecek Adet
                   </label>
                   <input
@@ -1100,36 +1108,36 @@ export default function DashboardPage() {
                     onChange={(e) =>
                       setBatchCount(parseInt(e.target.value, 10) || 1)
                     }
-                    className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white font-mono"
+                    className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                   NFC Çip Tipi
                 </label>
                 <select
                   value={batchNfcType}
                   onChange={(e) => setBatchNfcType(e.target.value as NfcType)}
-                  className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white"
+                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                 >
                   <option value="standard">Standart NTAG213</option>
                   <option value="anti_metal">Anti-Metal NTAG213</option>
                 </select>
               </div>
 
-              <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-3.5 space-y-1 text-xs">
-                <div className="flex justify-between text-zinc-400">
+              <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3.5 space-y-1 text-xs">
+                <div className="flex justify-between text-[#6e6e73] dark:text-zinc-400">
                   <span>Üretilecek Kod Aralığı:</span>
-                  <span className="font-mono font-semibold text-emerald-400">
+                  <span className="font-mono font-semibold text-[#10b981]">
                     QR-{String(batchStartNum).padStart(4, '0')} → QR-
                     {String(
                       Math.max(batchStartNum, batchStartNum + batchCount - 1)
                     ).padStart(4, '0')}
                   </span>
                 </div>
-                <div className="flex justify-between text-zinc-500 text-[11px]">
+                <div className="flex justify-between text-[#6e6e73] dark:text-zinc-500 text-[11px]">
                   <span>Kalıcı Yönlendirme Formatı:</span>
                   <span className="font-mono">
                     {siteUrl}/r/{String(batchStartNum).padStart(4, '0')}
@@ -1141,14 +1149,14 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setIsBatchModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#09090b] border border-[#27272a] text-zinc-300 hover:text-white cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 hover:bg-[#e8e8ed] dark:hover:text-[#fafafa] cursor-pointer"
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
                   disabled={batchSubmitting}
-                  className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   {batchSubmitting ? (
                     <>
@@ -1167,19 +1175,19 @@ export default function DashboardPage() {
 
       {/* MODAL 2: Quick Field Activation ("Aktive Et") */}
       {isActivateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
-            <div className="px-6 py-4 border-b border-[#27272a] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Zap className="w-5 h-5 text-emerald-400" />
-                <h2 className="text-base font-bold text-white">
+                <Zap className="w-5 h-5 text-[#10b981]" />
+                <h2 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
                   Saha Hızlı Aktivasyon
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setIsActivateModalOpen(false)}
-                className="text-zinc-400 hover:text-white p-1 rounded-lg cursor-pointer"
+                className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1187,19 +1195,19 @@ export default function DashboardPage() {
 
             {activatedSuccessProduct ? (
               <div className="p-6 space-y-5 text-center">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-[#10b981] flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-lg font-bold text-white">
+                  <h3 className="text-lg font-bold text-[#1d1d1f] dark:text-[#fafafa]">
                     {activatedSuccessProduct.display_code} Başarıyla Aktive Edildi!
                   </h3>
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
                     Kart şu andan itibaren doğrudan işletmenin Google Değerlendirme sayfasına yönlendiriyor.
                   </p>
                 </div>
 
-                <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-3.5 text-xs font-mono text-emerald-400 break-all">
+                <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3.5 text-xs font-mono text-[#10b981] break-all">
                   {siteUrl}/r/{activatedSuccessProduct.product_code}
                 </div>
 
@@ -1211,7 +1219,7 @@ export default function DashboardPage() {
                       setIsActivateModalOpen(false)
                       openTestModal(prod)
                     }}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
                   >
                     <QrCode className="w-4 h-4" />
                     <span>Canlı Test Et ({activatedSuccessProduct.display_code})</span>
@@ -1219,7 +1227,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setIsActivateModalOpen(false)}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-medium bg-[#09090b] border border-[#27272a] text-zinc-300 hover:text-white cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 hover:bg-[#e8e8ed] dark:hover:text-[#fafafa] cursor-pointer"
                   >
                     Kapat
                   </button>
@@ -1228,25 +1236,25 @@ export default function DashboardPage() {
             ) : (
               <form onSubmit={handleQuickActivate} className="p-6 space-y-4">
                 {activateError && (
-                  <div className="flex items-start gap-2 bg-rose-500/10 border border-rose-500/30 text-rose-300 p-3 rounded-xl text-xs">
-                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 p-3 rounded-xl text-xs">
+                    <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
                     <span>{activateError}</span>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                     Aktive Edilecek Boşta Kart Kodu
                   </label>
                   {unassignedProducts.length === 0 ? (
-                    <div className="bg-amber-500/10 border border-amber-500/20 text-amber-300 rounded-xl p-3 text-xs">
+                    <div className="bg-amber-50 dark:bg-[#f59e0b]/10 border border-amber-200 dark:border-[#f59e0b]/25 text-amber-800 dark:text-amber-300 rounded-xl p-3 text-xs">
                       Boşta (`unassigned`) ürün bulunmuyor. Önce yeni parti üretin.
                     </div>
                   ) : (
                     <select
                       value={selectedProductId}
                       onChange={(e) => setSelectedProductId(e.target.value)}
-                      className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white font-mono"
+                      className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono"
                     >
                       {unassignedProducts.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1258,14 +1266,14 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Mode Switcher: New Business vs Existing Business */}
-                <div className="grid grid-cols-2 gap-2 bg-[#09090b] p-1 rounded-xl border border-[#27272a]">
+                <div className="grid grid-cols-2 gap-2 bg-[#f5f5f7] dark:bg-[#09090b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
                   <button
                     type="button"
                     onClick={() => setBusinessMode('new')}
                     className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       businessMode === 'new'
-                        ? 'bg-[#18181b] text-white border border-[#27272a]'
-                        : 'text-zinc-400 hover:text-white'
+                        ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 shadow-xs dark:shadow-none'
+                        : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
                     }`}
                   >
                     + Yeni İşletme Ekle
@@ -1275,8 +1283,8 @@ export default function DashboardPage() {
                     onClick={() => setBusinessMode('existing')}
                     className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       businessMode === 'existing'
-                        ? 'bg-[#18181b] text-white border border-[#27272a]'
-                        : 'text-zinc-400 hover:text-white'
+                        ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 shadow-xs dark:shadow-none'
+                        : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
                     }`}
                   >
                     Mevcut İşletme Seç ({businesses.length})
@@ -1286,7 +1294,7 @@ export default function DashboardPage() {
                 {businessMode === 'new' ? (
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                         İşletme Adı *
                       </label>
                       <input
@@ -1295,12 +1303,12 @@ export default function DashboardPage() {
                         value={newBusinessName}
                         onChange={(e) => setNewBusinessName(e.target.value)}
                         placeholder="Örn: Alsancak Kahve Dünyası"
-                        className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white"
+                        className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                         Google Yorum / Değerlendirme Linki *
                       </label>
                       <input
@@ -1309,13 +1317,13 @@ export default function DashboardPage() {
                         value={newGoogleReviewUrl}
                         onChange={(e) => setNewGoogleReviewUrl(e.target.value)}
                         placeholder="https://g.page/r/.../review"
-                        className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white font-mono"
+                        className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-zinc-300 mb-1">
+                        <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                           Şehir
                         </label>
                         <input
@@ -1323,11 +1331,11 @@ export default function DashboardPage() {
                           value={newCity}
                           onChange={(e) => setNewCity(e.target.value)}
                           placeholder="İzmir"
-                          className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+                          className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-zinc-300 mb-1">
+                        <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                           Notlar (Opsiyonel)
                         </label>
                         <input
@@ -1335,25 +1343,25 @@ export default function DashboardPage() {
                           value={newNotes}
                           onChange={(e) => setNewNotes(e.target.value)}
                           placeholder="Masa üstü stand"
-                          className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+                          className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                         />
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs font-medium text-zinc-300 mb-1">
+                    <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                       Kayıtlı İşletme Seçin
                     </label>
                     {businesses.length === 0 ? (
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-[#6e6e73] dark:text-zinc-500">
                         Henüz kayıtlı işletme yok. &ldquo;Yeni İşletme Ekle&rdquo; sekmesini kullanın.
                       </p>
                     ) : (
                       <select
                         value={selectedBusinessId}
                         onChange={(e) => setSelectedBusinessId(e.target.value)}
-                        className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white"
+                        className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                       >
                         {businesses.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -1365,11 +1373,11 @@ export default function DashboardPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#27272a]">
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-black/[0.08] dark:border-zinc-800">
                   <button
                     type="button"
                     onClick={() => setIsActivateModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#09090b] border border-[#27272a] text-zinc-300 hover:text-white cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 hover:bg-[#e8e8ed] dark:hover:text-[#fafafa] cursor-pointer"
                   >
                     İptal
                   </button>
@@ -1378,7 +1386,7 @@ export default function DashboardPage() {
                     disabled={
                       activateSubmitting || unassignedProducts.length === 0
                     }
-                    className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
                   >
                     {activateSubmitting ? (
                       <>
@@ -1401,19 +1409,19 @@ export default function DashboardPage() {
 
       {/* MODAL 3: Edit Product / Business Link ("Linki Düzenle") */}
       {isEditModalOpen && editingProduct && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="px-6 py-4 border-b border-[#27272a] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-emerald-400" />
-                <h2 className="text-base font-bold text-white">
+                <Edit3 className="w-4 h-4 text-[#10b981]" />
+                <h2 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
                   Düzenle — {editingProduct.display_code}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setIsEditModalOpen(false)}
-                className="text-zinc-400 hover:text-white p-1 rounded-lg cursor-pointer"
+                className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1421,14 +1429,14 @@ export default function DashboardPage() {
 
             <form onSubmit={handleSaveEdit} className="p-6 space-y-4">
               {editError && (
-                <div className="flex items-start gap-2 bg-rose-500/10 border border-rose-500/30 text-rose-300 p-3 rounded-xl text-xs">
-                  <ShieldBan className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 p-3 rounded-xl text-xs">
+                  <ShieldBan className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
                   <span>{editError}</span>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                   İşletme Adı
                 </label>
                 <input
@@ -1436,12 +1444,12 @@ export default function DashboardPage() {
                   required
                   value={editBusinessName}
                   onChange={(e) => setEditBusinessName(e.target.value)}
-                  className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white"
+                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                   Hedef Google Yorum Linki
                 </label>
                 <input
@@ -1449,30 +1457,30 @@ export default function DashboardPage() {
                   required
                   value={editGoogleUrl}
                   onChange={(e) => setEditGoogleUrl(e.target.value)}
-                  className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white font-mono"
+                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                     Şehir
                   </label>
                   <input
                     type="text"
                     value={editCity}
                     onChange={(e) => setEditCity(e.target.value)}
-                    className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+                    className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                     NFC Tipi
                   </label>
                   <select
                     value={editNfcType}
                     onChange={(e) => setEditNfcType(e.target.value as NfcType)}
-                    className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+                    className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                   >
                     <option value="standard">Standart</option>
                     <option value="anti_metal">Anti-Metal</option>
@@ -1481,14 +1489,14 @@ export default function DashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
                   Notlar
                 </label>
                 <input
                   type="text"
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  className="w-full bg-[#09090b] border border-[#27272a] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
                 />
               </div>
 
@@ -1496,14 +1504,14 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#09090b] border border-[#27272a] text-zinc-300 hover:text-white cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 hover:bg-[#e8e8ed] dark:hover:text-[#fafafa] cursor-pointer"
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
                   disabled={editSubmitting}
-                  className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   {editSubmitting ? (
                     <>
@@ -1522,18 +1530,18 @@ export default function DashboardPage() {
 
       {/* MODAL 4: Live QR Test ("Canlı QR Testi") */}
       {testingProduct && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#18181b] border border-[#27272a] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="px-6 py-4 border-b border-[#27272a] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-[#10b981] flex items-center justify-center">
                   <QrCode className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">
+                  <h2 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
                     Canlı QR Testi — {testingProduct.display_code}
                   </h2>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400">
                     Telefon kamerasıyla okutun veya tarayıcıda test edin
                   </p>
                 </div>
@@ -1541,7 +1549,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setTestingProduct(null)}
-                className="text-zinc-400 hover:text-white p-1 rounded-lg cursor-pointer"
+                className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1549,14 +1557,14 @@ export default function DashboardPage() {
 
             <div className="p-6 space-y-4">
               {/* Toggle: Production vs Local Test */}
-              <div className="grid grid-cols-2 gap-1.5 bg-[#09090b] p-1 rounded-xl border border-[#27272a]">
+              <div className="grid grid-cols-2 gap-1.5 bg-[#f5f5f7] dark:bg-[#09090b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => setTestUrlMode('production')}
                   className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     testUrlMode === 'production'
-                      ? 'bg-emerald-500 text-zinc-950 font-semibold'
-                      : 'text-zinc-400 hover:text-white'
+                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
                   }`}
                 >
                   Production (`nfcpatch.link`)
@@ -1566,8 +1574,8 @@ export default function DashboardPage() {
                   onClick={() => setTestUrlMode('local')}
                   className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     testUrlMode === 'local'
-                      ? 'bg-emerald-500 text-zinc-950 font-semibold'
-                      : 'text-zinc-400 hover:text-white'
+                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
                   }`}
                 >
                   Local Test (`localhost`)
@@ -1575,9 +1583,9 @@ export default function DashboardPage() {
               </div>
 
               {/* Scannable QR Code Display */}
-              <div className="flex flex-col items-center justify-center bg-[#09090b] border border-[#27272a] rounded-2xl p-5 space-y-3">
+              <div className="flex flex-col items-center justify-center bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 space-y-3">
                 {testQrDataUrl ? (
-                  <div className="bg-white p-3 rounded-xl shadow-lg">
+                  <div className="bg-white p-3 rounded-xl shadow-md border border-black/[0.05]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={testQrDataUrl}
@@ -1586,13 +1594,13 @@ export default function DashboardPage() {
                     />
                   </div>
                 ) : (
-                  <div className="w-52 h-52 flex items-center justify-center text-zinc-500">
-                    <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+                  <div className="w-52 h-52 flex items-center justify-center text-[#6e6e73] dark:text-zinc-500">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#10b981]" />
                   </div>
                 )}
 
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-sm text-white">
+                  <span className="font-mono font-bold text-sm text-[#1d1d1f] dark:text-[#fafafa]">
                     {testingProduct.display_code}
                   </span>
                   {renderStatusBadge(testingProduct.status)}
@@ -1600,14 +1608,14 @@ export default function DashboardPage() {
               </div>
 
               {/* Encoded URL Box */}
-              <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-3 space-y-1">
-                <div className="text-[11px] text-zinc-400 flex items-center justify-between">
+              <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3 space-y-1">
+                <div className="text-[11px] text-[#6e6e73] dark:text-zinc-400 flex items-center justify-between">
                   <span>QR İçindeki Yönlendirme Adresi:</span>
-                  <span className="font-mono text-emerald-400">
+                  <span className="font-mono text-[#10b981] font-medium">
                     {testUrlMode === 'production' ? 'Canlı' : 'Yerel'}
                   </span>
                 </div>
-                <div className="font-mono text-xs text-zinc-200 break-all select-all">
+                <div className="font-mono text-xs text-[#1d1d1f] dark:text-zinc-200 break-all select-all">
                   {currentTestUrl}
                 </div>
               </div>
@@ -1617,16 +1625,16 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={handleCopyTestUrl}
-                  className="inline-flex items-center justify-center gap-2 bg-[#09090b] hover:bg-zinc-800 text-zinc-100 border border-[#27272a] font-medium py-2.5 px-4 rounded-xl text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium py-2.5 px-4 rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   {copiedTestUrl ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-400" />
-                      <span className="text-emerald-400">Kopyalandı!</span>
+                      <Check className="w-4 h-4 text-[#10b981]" />
+                      <span className="text-[#10b981]">Kopyalandı!</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4 text-zinc-400" />
+                      <Copy className="w-4 h-4 text-[#6e6e73] dark:text-zinc-400" />
                       <span>Linki Kopyala</span>
                     </>
                   )}
@@ -1636,7 +1644,7 @@ export default function DashboardPage() {
                   href={currentTestUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors"
+                  className="inline-flex items-center justify-center gap-2 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
                   <span>Aç</span>

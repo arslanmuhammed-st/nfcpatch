@@ -10,10 +10,11 @@ import {
   Layers,
   ShieldCheck,
   Cpu,
-  CheckCircle2,
-  ArrowDown,
+  Check,
+  Zap,
+  BarChart3,
   MapPin,
-  Sparkles,
+  ArrowUpRight,
 } from 'lucide-react'
 
 const WHATSAPP_BASE_URL =
@@ -24,51 +25,28 @@ function getPackageWhatsAppUrl(packageName: string) {
   return `https://wa.me/905070982901?text=${encodeURIComponent(text)}`
 }
 
-const HOW_IT_WORKS_STEPS = [
+const STEPS = [
   {
-    step: '01',
+    number: '01.',
     title: 'Dokundur veya Okut',
     description:
-      'Müşteriniz akıllı telefonunu 10×10 cm standa yaklaştırır (NFC) veya üzerindeki yüksek kontrastlı QR kodu kamerasıyla okutur.',
+      'Müşteriniz telefonunu 10×10 cm pleksi standa yaklaştırır (NFC) veya üzerindeki yüksek kontrastlı QR kodu kamerasıyla okutur.',
     icon: Smartphone,
   },
   {
-    step: '02',
+    number: '02.',
     title: 'Direkt 5 Yıldız Ekranı',
     description:
       'Uygulama indirmeden, arama yapmadan doğrudan işletmenizin Google Değerlendirme ve 5 yıldız bırakma ekranı açılır.',
     icon: Star,
+    isStarStep: true,
   },
   {
-    step: '03',
-    title: 'Uzaktan Güncellenebilir',
+    number: '03.',
+    title: 'Anlık İstatistik & Kontrol',
     description:
-      'Google Haritalar linkiniz değişse bile yeni kart bastırmanız gerekmez. Yönetim altyapısından yönlendirme hedefi anında güncellenir.',
-    icon: RefreshCw,
-  },
-]
-
-const BUILD_QUALITY_FEATURES = [
-  {
-    title: '10x10 cm 3mm Şeffaf Pleksi Koruma',
-    description:
-      'Baskı yüzeyi 3mm kalınlığında kristal netliğinde şeffaf akrilik (pleksi) katman ile korunur. Su, kahve, temizlik spreyi ve güneş ışığına karşı solmaz.',
-    badge: 'Sıvı & Çizilme Korumalı',
-    icon: Layers,
-  },
-  {
-    title: 'Kaymaz EVA Sünger Taban',
-    description:
-      'Yüksek yoğunluklu siyah EVA sünger alt taban, ahşap, mermer, cam ve laminat masalara sıkıca tutunur; yüzeyleri çizmez ve ses yapmaz.',
-    badge: 'Masa Dostu Taban',
-    icon: ShieldCheck,
-  },
-  {
-    title: 'Anti-Metal Çip Seçeneği',
-    description:
-      'Standart masalar için NTAG213 çipin yanı sıra, paslanmaz çelik veya metal yüzeyli masalarda sinyal kaybını önleyen özel Anti-Metal çip seçeneği sunulur.',
-    badge: 'NTAG213 / On-Metal',
-    icon: Cpu,
+      'Her standın okutma performansını panelden canlı izleyin; Google linkiniz değiştiğinde yeni kart bastırmadan anında güncelleyin.',
+    icon: BarChart3,
   },
 ]
 
@@ -91,6 +69,7 @@ const PACKAGES = [
     quantity: '5–10 Adet',
     subtitle: 'Kafe, restoran, klinik ve kuaförlerde her masada yorum toplamak için.',
     popular: true,
+    badge: 'En Çok Tercih Edilen',
     features: [
       '5–10 adet 10×10 cm 3mm Şeffaf Pleksi stand',
       'Kaymaz EVA sünger taban',
@@ -116,300 +95,323 @@ const PACKAGES = [
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
-      {/* 1. Sticky Glass Navbar */}
-      <header className="sticky top-0 z-50 border-b border-zinc-800/80 bg-[#09090b]/80 backdrop-blur-xl">
+    <div className="min-h-screen bg-[#ffffff] text-[#1d1d1f] flex flex-col selection:bg-emerald-500/20 selection:text-[#1d1d1f]">
+      {/* 1. Frosted Glass Navbar */}
+      <header className="sticky top-0 z-50 border-b border-black/[0.06] bg-white/80 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 group-hover:bg-emerald-500/20 transition-colors">
-              <Wifi className="w-5 h-5" />
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-bold text-lg tracking-tight text-white">
-                NFCPATCH
-              </span>
-              <span className="hidden sm:inline-block text-[11px] font-medium text-emerald-400/90 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
-                B2B
-              </span>
-            </div>
+          <Link href="/" className="flex items-center shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.png"
+              alt="NFCPATCH"
+              className="h-9 w-auto drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+            />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-400">
+          <nav className="hidden md:flex items-center gap-8 text-[13px] font-medium text-[#6e6e73]">
             <a
               href="#nasil-calisir"
-              className="hover:text-white transition-colors"
+              className="hover:text-[#1d1d1f] transition-colors"
             >
               Nasıl Çalışır
             </a>
             <a
-              href="#urun-ozellikleri"
-              className="hover:text-white transition-colors"
+              href="#donanim"
+              className="hover:text-[#1d1d1f] transition-colors"
             >
-              Ürün Özellikleri
+              Donanım
             </a>
             <a
               href="#paketler"
-              className="hover:text-white transition-colors"
+              className="hover:text-[#1d1d1f] transition-colors"
             >
               Paketler
             </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <a
-              href={WHATSAPP_BASE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm transition-all shadow-lg shadow-emerald-500/15"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>WhatsApp Teklif</span>
-            </a>
-
             <Link
               href="/login"
               aria-label="Yönetim Paneli Girişi"
               title="Yönetim Paneli"
-              className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-full border border-black/[0.08] bg-white hover:bg-[#f5f5f7] text-[#6e6e73] hover:text-[#1d1d1f] transition-colors"
             >
               <Lock className="w-4 h-4" />
             </Link>
+
+            <a
+              href={WHATSAPP_BASE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#10b981] hover:bg-[#059669] text-white font-medium px-4 py-2 text-xs sm:text-[13px] transition-all shadow-sm shadow-emerald-500/20"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>WhatsApp Teklif</span>
+            </a>
           </div>
         </div>
       </header>
 
       <main className="flex-1">
-        {/* 2. 2-Column Hero Section */}
-        <section className="relative overflow-hidden border-b border-zinc-800/60">
-          {/* Subtle ambient glow */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 right-0 w-[520px] h-[520px] rounded-full bg-emerald-500/10 blur-[120px]"
-          />
-
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            {/* Left Column: Copy & Benefits */}
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                <span>NTAG213 NFC + Dinamik QR Masa Standı</span>
-              </div>
-
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.12]">
-                Masanızdaki Her Müşteriyi Google&apos;da{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">
-                  5 Yıldıza
-                </span>{' '}
-                Dönüştürün
-              </h1>
-
-              <p className="text-zinc-400 text-base sm:text-lg leading-relaxed max-w-xl">
-                NFCPATCH 10×10 cm akrilik masa standları, müşterilerinizi tek dokunuşla
-                işletmenizin Google Değerlendirme ekranına ulaştırır. Karmaşık adımları
-                ortadan kaldırın, gerçek müşteri yorumlarınızı hızla artırın.
-              </p>
-
-              <ul className="space-y-3 pt-1">
-                <li className="flex items-start gap-3 text-sm sm:text-base text-zinc-300">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>
-                    <strong className="text-white font-medium">Uygulama gerektirmez:</strong>{' '}
-                    Tüm iOS ve Android cihazlarla saniyeler içinde çalışır.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3 text-sm sm:text-base text-zinc-300">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>
-                    <strong className="text-white font-medium">Çift yönlendirme:</strong>{' '}
-                    NFC çip ile temassız dokunuş veya kamera ile anında QR okutma.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3 text-sm sm:text-base text-zinc-300">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>
-                    <strong className="text-white font-medium">Uzaktan güncellenebilir:</strong>{' '}
-                    Hedef link değiştiğinde standı değiştirmeden panelden güncelleyin.
-                  </span>
-                </li>
-              </ul>
-
-              <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <a
-                  href={WHATSAPP_BASE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-6 py-3.5 rounded-xl text-sm sm:text-base transition-all shadow-lg shadow-emerald-500/20"
-                >
-                  <MessageCircle className="w-5 h-5" />
-                  <span>WhatsApp ile Bilgi Al</span>
-                </a>
-
-                <a
-                  href="#paketler"
-                  className="inline-flex items-center justify-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 font-medium px-6 py-3.5 rounded-xl text-sm sm:text-base transition-colors"
-                >
-                  <span>Paketleri İncele</span>
-                  <ArrowDown className="w-4 h-4 text-zinc-400" />
-                </a>
-              </div>
-
-              <div className="pt-2 flex items-center gap-3 text-xs text-zinc-400">
-                <div className="flex items-center gap-0.5 text-amber-400">
-                  <Star className="w-4 h-4 fill-amber-400" />
-                  <Star className="w-4 h-4 fill-amber-400" />
-                  <Star className="w-4 h-4 fill-amber-400" />
-                  <Star className="w-4 h-4 fill-amber-400" />
-                  <Star className="w-4 h-4 fill-amber-400" />
-                </div>
-                <span>Doğrudan Google İşletme Profili yorum ekranına yönlendirir</span>
-              </div>
+        {/* 2. Centered Apple-Style Hero */}
+        <section className="bg-[#ffffff] pt-14 sm:pt-24 pb-20 sm:pb-28 px-4 sm:px-6">
+          <div className="max-w-4xl mx-auto text-center space-y-6">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#f5f5f7] border border-black/[0.06] text-xs font-medium text-[#1d1d1f]">
+              <Wifi className="w-3.5 h-3.5 text-[#10b981]" />
+              <span>NTAG213 NFC + Dinamik QR</span>
             </div>
 
-            {/* Right Column: Simulated 3mm Clear Acrylic Coaster Showcase */}
-            <div className="lg:col-span-6 flex justify-center lg:justify-end">
-              <div className="relative w-full max-w-[420px]">
-                {/* Ambient glow behind coaster */}
-                <div
-                  aria-hidden="true"
-                  className="absolute -inset-6 rounded-[36px] bg-gradient-to-tr from-emerald-500/20 via-teal-500/10 to-transparent blur-2xl"
-                />
+            <h1 className="text-4xl sm:text-6xl lg:text-[64px] font-semibold tracking-tight text-[#1d1d1f] leading-[1.06]">
+              Masanızdaki her müşteriyi Google&apos;da{' '}
+              <span className="text-[#10b981]">5 yıldıza</span> dönüştürün.
+            </h1>
 
-                {/* Top Floating NFC Wave Badge */}
-                <div className="relative z-20 -mb-4 ml-4 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-zinc-950/90 border border-emerald-500/40 shadow-xl backdrop-blur-md">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-                  </span>
-                  <Wifi className="w-4 h-4 text-emerald-400" />
-                  <span className="text-xs font-semibold text-zinc-100 tracking-wide">
-                    NFC + QR Aktif
-                  </span>
-                </div>
+            <p className="text-base sm:text-xl text-[#6e6e73] leading-relaxed max-w-2xl mx-auto font-normal">
+              10×10 cm 3mm şeffaf pleksi masa standları ile müşterilerinizi tek
+              dokunuşla doğrudan Google Değerlendirme ekranına ulaştırın.
+            </p>
 
-                {/* Simulated 3mm Clear Acrylic (Pleksi) Coaster Frame */}
-                <div className="relative z-10 p-3.5 sm:p-4 rounded-[28px] bg-gradient-to-br from-white/20 via-white/5 to-white/10 border border-white/25 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.45)] backdrop-blur-md">
-                  {/* Subtle acrylic specular highlight */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[28px] bg-gradient-to-tr from-transparent via-white/10 to-white/5"
-                  />
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <a
+                href={WHATSAPP_BASE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-full bg-[#10b981] hover:bg-[#059669] text-white font-medium px-7 py-3.5 text-sm sm:text-base shadow-lg shadow-emerald-500/20 transition-all"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp&apos;tan Sipariş Ver</span>
+              </a>
 
-                  <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-zinc-950 shadow-inner aspect-square">
+              <a
+                href="#nasil-calisir"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] border border-black/[0.06] font-medium px-7 py-3.5 text-sm sm:text-base transition-colors"
+              >
+                <span>Nasıl Çalışır?</span>
+              </a>
+            </div>
+
+            <div className="pt-1 flex items-center justify-center gap-2 text-xs text-[#6e6e73]">
+              <div className="flex items-center gap-0.5 text-[#f59e0b]">
+                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
+                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
+                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
+                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
+                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
+              </div>
+              <span>Doğrudan Google İşletme Profili yorum ekranını açar</span>
+            </div>
+          </div>
+
+          {/* Floating Hardware Stage */}
+          <div className="max-w-4xl mx-auto mt-14 sm:mt-16">
+            <div className="relative rounded-[36px] bg-[#f5f5f7] border border-black/[0.06] px-6 py-10 sm:p-14 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.08)] overflow-hidden">
+              {/* Floating Spec Badge: Top Left (Desktop) */}
+              <div className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md border border-black/[0.06] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.12)] text-xs font-medium text-[#1d1d1f] absolute top-10 left-10 z-20">
+                <Zap className="w-3.5 h-3.5 text-[#10b981]" />
+                <span>1 Saniyede Açılır</span>
+              </div>
+
+              {/* Floating Spec Badge: Top Right (Desktop) */}
+              <div className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md border border-black/[0.06] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.12)] text-xs font-medium text-[#1d1d1f] absolute top-24 right-10 z-20">
+                <Smartphone className="w-3.5 h-3.5 text-[#1d1d1f]" />
+                <span>Uygulama Gerekmez</span>
+              </div>
+
+              {/* Floating Spec Badge: Bottom Left (Desktop) */}
+              <div className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md border border-black/[0.06] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.12)] text-xs font-medium text-[#1d1d1f] absolute bottom-10 left-12 z-20">
+                <RefreshCw className="w-3.5 h-3.5 text-[#10b981]" />
+                <span>Uzaktan Güncellenir</span>
+              </div>
+
+              {/* Realistic 3mm Clear Acrylic Coaster Frame */}
+              <div className="relative z-10 max-w-[300px] sm:max-w-[360px] mx-auto">
+                <div className="relative p-3 sm:p-3.5 rounded-[30px] bg-gradient-to-br from-white via-white/80 to-white/60 border border-black/[0.08] shadow-[0_28px_60px_-16px_rgba(0,0,0,0.18),inset_0_1px_1px_rgba(255,255,255,1)]">
+                  <div className="rounded-[22px] overflow-hidden bg-white border border-black/[0.05] aspect-square">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/template-card.png"
-                      alt="NFCPATCH 10x10 cm 3mm Şeffaf Pleksi Google Yorum Standı"
+                      alt="NFCPATCH 10×10 cm 3mm Şeffaf Pleksi Google Yorum Standı"
                       className="w-full h-full object-cover"
                     />
                   </div>
                 </div>
+              </div>
 
-                {/* Bottom Spec Strip */}
-                <div className="relative z-20 -mt-4 mr-4 flex justify-end">
-                  <div className="inline-flex items-center gap-3 px-4 py-2 rounded-xl bg-zinc-900/95 border border-zinc-800 shadow-xl backdrop-blur-md text-xs text-zinc-300">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-emerald-400" />
-                      3mm Şeffaf Pleksi
-                    </span>
-                    <span className="text-zinc-700">•</span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <QrCode className="w-3.5 h-3.5 text-emerald-400" />
-                      10×10 cm
-                    </span>
+              {/* Mobile Spec Badges */}
+              <div className="mt-8 flex md:hidden flex-wrap items-center justify-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-black/[0.06] text-xs font-medium text-[#1d1d1f] shadow-sm">
+                  <Zap className="w-3.5 h-3.5 text-[#10b981]" />
+                  1 Saniyede Açılır
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-black/[0.06] text-xs font-medium text-[#1d1d1f] shadow-sm">
+                  <Smartphone className="w-3.5 h-3.5 text-[#1d1d1f]" />
+                  Uygulama Gerekmez
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-black/[0.06] text-xs font-medium text-[#1d1d1f] shadow-sm">
+                  <RefreshCw className="w-3.5 h-3.5 text-[#10b981]" />
+                  Uzaktan Güncellenir
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Bento Grid — Hardware & Craftsmanship */}
+        <section
+          id="donanim"
+          className="scroll-mt-20 border-t border-black/[0.06] bg-[#ffffff] py-20 sm:py-28 px-4 sm:px-6"
+        >
+          <div className="max-w-6xl mx-auto">
+            <div className="max-w-2xl mb-12 sm:mb-16">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#10b981] mb-3">
+                Donanım ve Tasarım
+              </p>
+              <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#1d1d1f] leading-[1.1]">
+                Masaüstü kullanım için mühendislik ve estetik.
+              </h2>
+              <p className="mt-4 text-base sm:text-lg text-[#6e6e73] leading-relaxed">
+                Yoğun kafe, restoran ve klinik ortamlarında yıllarca ilk günkü
+                netliğini koruması için katmanlı olarak üretildi.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              {/* Bento Card 1 (Wide) */}
+              <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] border border-black/[0.06] p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="w-11 h-11 rounded-2xl bg-white border border-black/[0.06] flex items-center justify-center shadow-sm">
+                    <Layers className="w-5 h-5 text-[#10b981]" />
                   </div>
+                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-white border border-black/[0.06] text-[#6e6e73]">
+                    Sıvı &amp; Çizilme Korumalı
+                  </span>
+                </div>
+                <div className="mt-10">
+                  <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1d1d1f]">
+                    10×10 cm 3mm Şeffaf Pleksi
+                  </h3>
+                  <p className="mt-2.5 text-sm sm:text-base text-[#6e6e73] leading-relaxed max-w-xl">
+                    Baskı yüzeyi 3mm kalınlığında kristal netliğinde şeffaf
+                    akrilik katman ile korunur. Su, kahve, temizlik spreyi ve
+                    güneş ışığına karşı solmaz.
+                  </p>
+                </div>
+              </div>
+
+              {/* Bento Card 2 (Compact) */}
+              <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] border border-black/[0.06] p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="w-11 h-11 rounded-2xl bg-white border border-black/[0.06] flex items-center justify-center shadow-sm">
+                    <ShieldCheck className="w-5 h-5 text-[#10b981]" />
+                  </div>
+                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-white border border-black/[0.06] text-[#6e6e73]">
+                    Masa Dostu
+                  </span>
+                </div>
+                <div className="mt-10">
+                  <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1d1d1f]">
+                    Kaymaz EVA Sünger Taban
+                  </h3>
+                  <p className="mt-2.5 text-sm sm:text-base text-[#6e6e73] leading-relaxed">
+                    Yüksek yoğunluklu siyah EVA taban ahşap, mermer ve cam
+                    masalara sıkıca tutunur; yüzeyleri çizmez.
+                  </p>
+                </div>
+              </div>
+
+              {/* Bento Card 3 (Compact) */}
+              <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] border border-black/[0.06] p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="w-11 h-11 rounded-2xl bg-white border border-black/[0.06] flex items-center justify-center shadow-sm">
+                    <Cpu className="w-5 h-5 text-[#10b981]" />
+                  </div>
+                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-white border border-black/[0.06] text-[#6e6e73]">
+                    NTAG213 / On-Metal
+                  </span>
+                </div>
+                <div className="mt-10">
+                  <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1d1d1f]">
+                    Anti-Metal Çip Teknolojisi
+                  </h3>
+                  <p className="mt-2.5 text-sm sm:text-base text-[#6e6e73] leading-relaxed">
+                    Standart masalar için NTAG213, paslanmaz çelik veya metal
+                    yüzeyler için sinyal kaybını önleyen Anti-Metal çip
+                    seçeneği.
+                  </p>
+                </div>
+              </div>
+
+              {/* Bento Card 4 (Wide) */}
+              <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] border border-black/[0.06] p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="w-11 h-11 rounded-2xl bg-white border border-black/[0.06] flex items-center justify-center shadow-sm">
+                    <QrCode className="w-5 h-5 text-[#10b981]" />
+                  </div>
+                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-white border border-black/[0.06] text-[#6e6e73]">
+                    Bulut Yönetim
+                  </span>
+                </div>
+                <div className="mt-10">
+                  <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1d1d1f]">
+                    Ömür Boyu Dinamik Yönlendirme
+                  </h3>
+                  <p className="mt-2.5 text-sm sm:text-base text-[#6e6e73] leading-relaxed max-w-xl">
+                    Google Haritalar linkiniz değişse bile yeni stand
+                    bastırmanıza gerek kalmaz. Yönetim panelinden hedef URL&apos;yi
+                    saniyeler içinde güncelleyin.
+                  </p>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3. 3-Step How It Works */}
+        {/* 4. 3-Step Flow */}
         <section
           id="nasil-calisir"
-          className="scroll-mt-20 py-16 sm:py-24 border-b border-zinc-800/60"
+          className="scroll-mt-20 border-t border-black/[0.06] bg-[#ffffff] py-20 sm:py-28 px-4 sm:px-6"
         >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl space-y-3 mb-12">
-              <span className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-                3 Adımda Hızlı Deneyim
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
-                Nasıl Çalışır?
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#10b981] mb-3">
+                Süreç
+              </p>
+              <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#1d1d1f] leading-[1.1]">
+                3 Adımda Kusursuz Deneyim
               </h2>
-              <p className="text-zinc-400 text-sm sm:text-base">
-                Müşterinizin yorum bırakmak için işletmenizi Google&apos;da aramasına gerek kalmaz.
+              <p className="mt-4 text-base sm:text-lg text-[#6e6e73]">
+                Müşteriniz için zahmetsiz, işletmeniz için ölçülebilir sonuçlar.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {HOW_IT_WORKS_STEPS.map((item) => {
+              {STEPS.map((item) => {
                 const Icon = item.icon
                 return (
                   <div
-                    key={item.step}
-                    className="relative rounded-2xl bg-zinc-900/70 border border-zinc-800 p-6 sm:p-7 hover:border-zinc-700 transition-colors"
+                    key={item.number}
+                    className="rounded-3xl bg-[#f5f5f7] border border-black/[0.06] p-8 flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between mb-6">
-                      <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <span className="font-mono text-xs font-semibold text-zinc-500 bg-zinc-950 border border-zinc-800 px-2.5 py-1 rounded-lg">
-                        ADIM {item.step}
-                      </span>
-                    </div>
-                    <h3 className="text-lg font-semibold text-white mb-2">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-zinc-400 leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* 4. Physical Build Quality Cards */}
-        <section
-          id="urun-ozellikleri"
-          className="scroll-mt-20 py-16 sm:py-24 border-b border-zinc-800/60 bg-zinc-950/50"
-        >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl space-y-3 mb-12">
-              <span className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-                Fiziksel Üretim Kalitesi
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
-                Yoğun İşletme Kullanımı İçin Tasarlandı
-              </h2>
-              <p className="text-zinc-400 text-sm sm:text-base">
-                İnce kağıt etiketler değil; kafe, restoran ve mağaza masalarına özel uzun ömürlü donanım.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {BUILD_QUALITY_FEATURES.map((feature) => {
-                const Icon = feature.icon
-                return (
-                  <div
-                    key={feature.title}
-                    className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-6 sm:p-7 flex flex-col justify-between gap-6 hover:border-emerald-500/30 transition-colors"
-                  >
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="w-11 h-11 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center text-emerald-400">
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <span className="text-[11px] font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
-                          {feature.badge}
+                    <div>
+                      <div className="flex items-center justify-between mb-8">
+                        <span className="text-sm font-mono font-semibold text-[#10b981]">
+                          {item.number}
                         </span>
+                        <div className="w-10 h-10 rounded-2xl bg-white border border-black/[0.06] flex items-center justify-center shadow-sm">
+                          <Icon
+                            className={`w-5 h-5 ${
+                              item.isStarStep
+                                ? 'text-[#f59e0b] fill-[#f59e0b]'
+                                : 'text-[#1d1d1f]'
+                            }`}
+                          />
+                        </div>
                       </div>
-                      <h3 className="text-lg font-semibold text-white">
-                        {feature.title}
+                      <h3 className="text-xl font-semibold tracking-tight text-[#1d1d1f]">
+                        {item.number} {item.title}
                       </h3>
-                      <p className="text-sm text-zinc-400 leading-relaxed">
-                        {feature.description}
+                      <p className="mt-3 text-sm sm:text-base text-[#6e6e73] leading-relaxed">
+                        {item.description}
                       </p>
                     </div>
                   </div>
@@ -419,18 +421,21 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 5. 3 Business Package Cards */}
-        <section id="paketler" className="scroll-mt-20 py-16 sm:py-24">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl space-y-3 mb-12">
-              <span className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-                Şeffaf B2B Paketleri
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
-                İşletmenize Uygun Paketi Seçin
+        {/* 5. Minimalist Packages */}
+        <section
+          id="paketler"
+          className="scroll-mt-20 border-t border-black/[0.06] bg-[#f5f5f7] py-20 sm:py-28 px-4 sm:px-6"
+        >
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#10b981] mb-3">
+                Paketler
+              </p>
+              <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#1d1d1f] leading-[1.1]">
+                İşletmenize Uygun Paketler
               </h2>
-              <p className="text-zinc-400 text-sm sm:text-base">
-                Adet ve tasarım detaylarını netleştirmek için WhatsApp üzerinden saniyeler içinde teklif alabilirsiniz.
+              <p className="mt-4 text-base sm:text-lg text-[#6e6e73]">
+                İhtiyacınız olan adedi seçin, logonuzla hazırlayıp kargolayalım.
               </p>
             </div>
 
@@ -438,64 +443,60 @@ export default function HomePage() {
               {PACKAGES.map((pkg) => (
                 <div
                   key={pkg.name}
-                  className={`relative rounded-2xl p-6 sm:p-8 flex flex-col justify-between border transition-all ${
+                  className={`rounded-3xl bg-white p-8 flex flex-col justify-between transition-shadow ${
                     pkg.popular
-                      ? 'bg-zinc-900 border-emerald-500/50 shadow-2xl shadow-emerald-500/10'
-                      : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'
+                      ? 'border border-[#10b981]/40 ring-1 ring-[#10b981]/20 shadow-[0_24px_60px_-20px_rgba(16,185,129,0.2)]'
+                      : 'border border-black/[0.06] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.06)]'
                   }`}
                 >
-                  {pkg.popular && (
-                    <div className="absolute -top-3.5 left-6">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500 text-zinc-950 text-xs font-bold shadow-lg shadow-emerald-500/25">
-                        <Star className="w-3.5 h-3.5 fill-zinc-950" />
-                        Popüler
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="space-y-5">
-                    <div className="space-y-2 pt-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xl font-bold text-white">
-                          {pkg.name}
-                        </h3>
-                      </div>
-                      <div className="inline-block font-mono text-sm font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-lg">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4 min-h-[26px]">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#6e6e73]">
                         {pkg.quantity}
-                      </div>
-                      <p className="text-sm text-zinc-400 leading-relaxed pt-1">
-                        {pkg.subtitle}
-                      </p>
+                      </span>
+                      {pkg.popular && pkg.badge && (
+                        <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-50 text-[#10b981] border border-emerald-200">
+                          {pkg.badge}
+                        </span>
+                      )}
                     </div>
 
-                    <div className="border-t border-zinc-800/80 pt-5">
-                      <ul className="space-y-3">
-                        {pkg.features.map((feat) => (
-                          <li
-                            key={feat}
-                            className="flex items-start gap-2.5 text-sm text-zinc-300"
-                          >
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                            <span>{feat}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <h3 className="text-2xl font-semibold tracking-tight text-[#1d1d1f]">
+                      {pkg.name}
+                    </h3>
+                    <p className="mt-2 text-sm text-[#6e6e73] leading-relaxed">
+                      {pkg.subtitle}
+                    </p>
+
+                    <div className="my-7 border-t border-black/[0.06]" />
+
+                    <ul className="space-y-3.5">
+                      {pkg.features.map((feature) => (
+                        <li
+                          key={feature}
+                          className="flex items-start gap-2.5 text-sm text-[#1d1d1f]"
+                        >
+                          <Check className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
-                  <div className="pt-8">
+                  <div className="mt-8 pt-2">
                     <a
                       href={getPackageWhatsAppUrl(`${pkg.name} (${pkg.quantity})`)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition-all ${
+                      className={`w-full inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium transition-all ${
                         pkg.popular
-                          ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                          : 'bg-zinc-950 hover:bg-zinc-800 text-zinc-100 border border-zinc-800'
+                          ? 'bg-[#10b981] hover:bg-[#059669] text-white shadow-md shadow-emerald-500/20'
+                          : 'bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] border border-black/[0.06]'
                       }`}
                     >
                       <MessageCircle className="w-4 h-4" />
                       <span>WhatsApp&apos;tan Teklif Al</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 opacity-70" />
                     </a>
                   </div>
                 </div>
@@ -505,17 +506,15 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* 6. Clean Footer */}
-      <footer className="border-t border-zinc-800/80 bg-[#09090b]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+      {/* 6. Minimal Apple-Style Footer */}
+      <footer className="border-t border-black/[0.06] bg-[#ffffff] py-10 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6e6e73]">
           <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
-            <span className="font-semibold text-zinc-300">
-              © {new Date().getFullYear()} NFCPATCH
-            </span>
-            <span className="hidden sm:inline text-zinc-700">•</span>
-            <span className="inline-flex items-center gap-1.5 text-zinc-400">
-              <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-              İzmir içi hızlı teslimat / Türkiye geneli anlaşmalı kargo
+            <span className="font-medium text-[#1d1d1f]">© 2026 NFCPATCH</span>
+            <span className="hidden sm:inline text-black/20">•</span>
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#10b981]" />
+              İzmir / Türkiye — Tüm Türkiye&apos;ye Hızlı Teslimat
             </span>
           </div>
 
@@ -524,18 +523,17 @@ export default function HomePage() {
               href={WHATSAPP_BASE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
+              className="hover:text-[#1d1d1f] transition-colors inline-flex items-center gap-1.5"
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp Destek</span>
+              <MessageCircle className="w-3.5 h-3.5 text-[#10b981]" />
+              <span>WhatsApp</span>
             </a>
-
+            <span className="text-black/20">|</span>
             <Link
               href="/login"
-              className="inline-flex items-center gap-1 text-zinc-600 hover:text-zinc-400 transition-colors"
+              className="hover:text-[#1d1d1f] transition-colors"
             >
-              <Lock className="w-3 h-3" />
-              <span>Yönetim</span>
+              Yönetim Paneli
             </Link>
           </div>
         </div>

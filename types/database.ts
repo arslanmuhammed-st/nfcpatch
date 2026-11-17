@@ -1,5 +1,6 @@
 export type NfcType = 'standard' | 'anti_metal'
 export type ProductStatus = 'unassigned' | 'active' | 'disabled'
+export type ScanSource = 'qr' | 'nfc' | 'unknown'
 
 export interface Business {
   id: string
@@ -20,6 +21,24 @@ export interface Product {
   activated_at: string | null
   created_at: string
   businesses?: Business | Business[] | null
+}
+
+export interface ScanEvent {
+  id: string
+  product_id: string
+  source: ScanSource
+  user_agent: string | null
+  created_at: string
+  products?: {
+    id: string
+    product_code: string
+    display_code: string
+    business_id: string | null
+    businesses?: {
+      id: string
+      business_name: string
+    } | { id: string; business_name: string }[] | null
+  } | null
 }
 
 export function getProductBusiness(product: Product): Business | null {

@@ -9,6 +9,7 @@ import {
   Product,
   NfcType,
   ProductStatus,
+  ScanEvent,
   getProductBusiness,
 } from '@/types/database'
 import PrintExportModal from '@/components/PrintExportModal'
@@ -35,6 +36,11 @@ import {
   ShieldBan,
   Copy,
   Check,
+  Wifi,
+  ChevronDown,
+  ChevronUp,
+  Activity,
+  Share2,
 } from 'lucide-react'
 
 export default function DashboardPage() {
@@ -44,12 +50,50 @@ export default function DashboardPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [businesses, setBusinesses] = useState<Business[]>([])
   const [totalScans, setTotalScans] = useState<number>(0)
+  const [qrScans, setQrScans] = useState<number>(0)
+  const [nfcScans, setNfcScans] = useState<number>(0)
+  const [recentScans, setRecentScans] = useState<ScanEvent[]>([])
+  const [productScanCounts, setProductScanCounts] = useState<
+    Record<string, { total: number; qr: number; nfc: number }>
+  >({})
+  const [showLiveFeed, setShowLiveFeed] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(true)
   const [refreshing, setRefreshing] = useState<boolean>(false)
 
-  // Filters & search
+  // View mode & filters
+  const [viewMode, setViewMode] = useState<'products' | 'businesses'>('products')
   const [activeTab, setActiveTab] = useState<'all' | ProductStatus>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
+
+  // Bulk selection & actions
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [printSelectedOnly, setPrintSelectedOnly] = useState<boolean>(false)
+  const [isBulkAssignOpen, setIsBulkAssignOpen] = useState<boolean>(false)
+  const [bulkAssignMode, setBulkAssignMode] = useState<'existing' | 'new'>('existing')
+  const [bulkAssignBusinessId, setBulkAssignBusinessId] = useState<string>('')
+  const [bulkAssignNewName, setBulkAssignNewName] = useState<string>('')
+  const [bulkAssignNewUrl, setBulkAssignNewUrl] = useState<string>('')
+  const [bulkAssignNewCity, setBulkAssignNewCity] = useState<string>('İzmir')
+  const [bulkAssignSubmitting, setBulkAssignSubmitting] = useState<boolean>(false)
+  const [bulkAssignError, setBulkAssignError] = useState<string | null>(null)
+  const [bulkStatusSubmitting, setBulkStatusSubmitting] = useState<boolean>(false)
+
+  // Businesses tab bulk URL editor modal
+  const [editingBusiness, setEditingBusiness] = useState<Business | null>(null)
+  const [bizEditName, setBizEditName] = useState<string>('')
+  const [bizEditUrl, setBizEditUrl] = useState<string>('')
+  const [bizEditCity, setBizEditCity] = useState<string>('İzmir')
+  const [bizEditSubmitting, setBizEditSubmitting] = useState<boolean>(false)
+  const [bizEditError, setBizEditError] = useState<string | null>(null)
+
+  // Toast notification
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg)
+    setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr))
+    }, 2800)
+  }, [])
 
   // Modals state
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false)
@@ -153,7 +197,15 @@ export default function DashboardPage() {
     async (showSpinner = false) => {
       if (showSpinner) setRefreshing(true)
       try {
-        const [productsRes, businessesRes, scansRes] = await Promise.all([
+        const [
+          productsRes,
+          businessesRes,
+          scansCountRes,
+          qrCountRes,
+          nfcCountRes,
+          allScansRes,
+          recentScansRes,
+        ] = await Promise.all([
           supabase
             .from('products')
             .select(
@@ -184,6 +236,41 @@ export default function DashboardPage() {
           supabase
             .from('scan_events')
             .select('id', { count: 'exact', head: true }),
+          supabase
+            .from('scan_events')
+            .select('id', { count: 'exact', head: true })
+            .eq('source', 'qr'),
+          supabase
+            .from('scan_events')
+            .select('id', { count: 'exact', head: true })
+            .eq('source', 'nfc'),
+          supabase
+            .from('scan_events')
+            .select('product_id, source')
+            .limit(5000),
+          supabase
+            .from('scan_events')
+            .select(
+              `
+              id,
+              product_id,
+              source,
+              user_agent,
+              created_at,
+              products (
+                id,
+                product_code,
+                display_code,
+                business_id,
+                businesses (
+                  id,
+                  business_name
+                )
+              )
+            `
+            )
+            .order('created_at', { ascending: false })
+            .limit(10),
         ])
 
         if (productsRes.data) {
@@ -192,8 +279,29 @@ export default function DashboardPage() {
         if (businessesRes.data) {
           setBusinesses(businessesRes.data as Business[])
         }
-        if (typeof scansRes.count === 'number') {
-          setTotalScans(scansRes.count)
+        if (typeof scansCountRes.count === 'number') {
+          setTotalScans(scansCountRes.count)
+        }
+        if (typeof qrCountRes.count === 'number') {
+          setQrScans(qrCountRes.count)
+        }
+        if (typeof nfcCountRes.count === 'number') {
+          setNfcScans(nfcCountRes.count)
+        }
+        if (allScansRes.data) {
+          const counts: Record<string, { total: number; qr: number; nfc: number }> = {}
+          for (const row of allScansRes.data as { product_id: string; source: string }[]) {
+            if (!counts[row.product_id]) {
+              counts[row.product_id] = { total: 0, qr: 0, nfc: 0 }
+            }
+            counts[row.product_id].total += 1
+            if (row.source === 'qr') counts[row.product_id].qr += 1
+            if (row.source === 'nfc') counts[row.product_id].nfc += 1
+          }
+          setProductScanCounts(counts)
+        }
+        if (recentScansRes.data) {
+          setRecentScans(recentScansRes.data as unknown as ScanEvent[])
         }
       } finally {
         setLoading(false)
@@ -573,6 +681,272 @@ export default function DashboardPage() {
     }
   }
 
+  // 1-Click NFC Chip URL Copy
+  async function handleCopyNfcUrl(product: Product) {
+    const nfcUrl = `https://nfcpatch.link/r/${product.product_code}?s=nfc`
+    try {
+      await navigator.clipboard.writeText(nfcUrl)
+      showToast(`NFC URL kopyalandı: ${nfcUrl}`)
+    } catch {
+      showToast('Kopyalama başarısız oldu.')
+    }
+  }
+
+  // Bulk selection helpers
+  function toggleSelectProduct(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  const allVisibleSelected =
+    filteredProducts.length > 0 &&
+    filteredProducts.every((p) => selectedIds.has(p.id))
+
+  function toggleSelectAllVisible() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allVisibleSelected) {
+        for (const p of filteredProducts) next.delete(p.id)
+      } else {
+        for (const p of filteredProducts) next.add(p.id)
+      }
+      return next
+    })
+  }
+
+  async function handleBulkToggleStatus(targetStatus: 'active' | 'disabled') {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+
+    setBulkStatusSubmitting(true)
+    try {
+      if (targetStatus === 'active') {
+        const eligibleIds = products
+          .filter((p) => selectedIds.has(p.id) && Boolean(p.business_id))
+          .map((p) => p.id)
+
+        if (eligibleIds.length === 0) {
+          showToast('Aktifleştirmek için önce işletme atanmış kart seçin.')
+          setBulkStatusSubmitting(false)
+          return
+        }
+
+        await supabase
+          .from('products')
+          .update({ status: 'active' })
+          .in('id', eligibleIds)
+        showToast(`${eligibleIds.length} kart aktifleştirildi.`)
+      } else {
+        await supabase
+          .from('products')
+          .update({ status: 'disabled' })
+          .in('id', ids)
+        showToast(`${ids.length} kart pasife alındı.`)
+      }
+      setSelectedIds(new Set())
+      await fetchDashboardData()
+    } finally {
+      setBulkStatusSubmitting(false)
+    }
+  }
+
+  function openBulkAssignModal() {
+    setBulkAssignError(null)
+    setBulkAssignMode(businesses.length > 0 ? 'existing' : 'new')
+    setBulkAssignBusinessId(businesses[0]?.id || '')
+    setBulkAssignNewName('')
+    setBulkAssignNewUrl('')
+    setBulkAssignNewCity('İzmir')
+    setIsBulkAssignOpen(true)
+  }
+
+  async function handleBulkAssignSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setBulkAssignError(null)
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+
+    setBulkAssignSubmitting(true)
+    try {
+      let targetBusinessId = bulkAssignBusinessId
+
+      if (bulkAssignMode === 'new') {
+        const cleanName = bulkAssignNewName.trim()
+        const cleanUrl = bulkAssignNewUrl.trim()
+        if (!cleanName || !cleanUrl) {
+          setBulkAssignError('İşletme adı ve Google Yorum linki zorunludur.')
+          setBulkAssignSubmitting(false)
+          return
+        }
+        const normalizedUrl = /^https?:\/\//i.test(cleanUrl)
+          ? cleanUrl
+          : `https://${cleanUrl}`
+
+        const { data: createdBiz, error: bizErr } = await supabase
+          .from('businesses')
+          .insert({
+            business_name: cleanName,
+            google_review_url: normalizedUrl,
+            city: bulkAssignNewCity.trim() || 'İzmir',
+          })
+          .select('*')
+          .single()
+
+        if (bizErr || !createdBiz) {
+          setBulkAssignError(
+            `İşletme oluşturulamadı: ${bizErr?.message || 'Hata'}`
+          )
+          setBulkAssignSubmitting(false)
+          return
+        }
+        targetBusinessId = createdBiz.id
+      } else if (!targetBusinessId) {
+        setBulkAssignError('Lütfen bir işletme seçin.')
+        setBulkAssignSubmitting(false)
+        return
+      }
+
+      const { error: updateErr } = await supabase
+        .from('products')
+        .update({
+          business_id: targetBusinessId,
+          status: 'active',
+          activated_at: new Date().toISOString(),
+        })
+        .in('id', ids)
+
+      if (updateErr) {
+        setBulkAssignError(`Kartlar atanamadı: ${updateErr.message}`)
+        setBulkAssignSubmitting(false)
+        return
+      }
+
+      setIsBulkAssignOpen(false)
+      setSelectedIds(new Set())
+      showToast(`${ids.length} kart işletmeye atandı ve aktifleştirildi.`)
+      await fetchDashboardData()
+    } finally {
+      setBulkAssignSubmitting(false)
+    }
+  }
+
+  // Businesses View grouped summaries
+  const businessSummaries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return businesses
+      .map((biz) => {
+        const bizProducts = products.filter((p) => p.business_id === biz.id)
+        const activeCount = bizProducts.filter((p) => p.status === 'active').length
+        let total = 0
+        let qr = 0
+        let nfc = 0
+        for (const p of bizProducts) {
+          const c = productScanCounts[p.id]
+          if (c) {
+            total += c.total
+            qr += c.qr
+            nfc += c.nfc
+          }
+        }
+        return {
+          business: biz,
+          products: bizProducts,
+          cardCount: bizProducts.length,
+          activeCount,
+          totalScans: total,
+          qrScans: qr,
+          nfcScans: nfc,
+        }
+      })
+      .filter((item) => {
+        if (!q) return true
+        return (
+          item.business.business_name.toLowerCase().includes(q) ||
+          (item.business.city || '').toLowerCase().includes(q) ||
+          item.business.google_review_url.toLowerCase().includes(q)
+        )
+      })
+  }, [businesses, products, productScanCounts, searchQuery])
+
+  function openBusinessEditModal(biz: Business) {
+    setEditingBusiness(biz)
+    setBizEditName(biz.business_name)
+    setBizEditUrl(biz.google_review_url)
+    setBizEditCity(biz.city || 'İzmir')
+    setBizEditError(null)
+  }
+
+  async function handleSaveBusinessEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!editingBusiness) return
+    setBizEditError(null)
+
+    const cleanName = bizEditName.trim()
+    const cleanUrl = bizEditUrl.trim()
+    if (!cleanName || !cleanUrl) {
+      setBizEditError('İşletme adı ve Google Yorum linki zorunludur.')
+      return
+    }
+    const normalizedUrl = /^https?:\/\//i.test(cleanUrl)
+      ? cleanUrl
+      : `https://${cleanUrl}`
+
+    setBizEditSubmitting(true)
+    try {
+      const { error } = await supabase
+        .from('businesses')
+        .update({
+          business_name: cleanName,
+          google_review_url: normalizedUrl,
+          city: bizEditCity.trim() || 'İzmir',
+        })
+        .eq('id', editingBusiness.id)
+
+      if (error) {
+        setBizEditError(`Güncellenemedi: ${error.message}`)
+        setBizEditSubmitting(false)
+        return
+      }
+
+      setEditingBusiness(null)
+      showToast('İşletmenin tüm kartlarının hedef linki güncellendi.')
+      await fetchDashboardData()
+    } finally {
+      setBizEditSubmitting(false)
+    }
+  }
+
+  async function handleCopyBusinessReport(summary: {
+    business: Business
+    cardCount: number
+    activeCount: number
+    totalScans: number
+    qrScans: number
+    nfcScans: number
+  }) {
+    const text = [
+      `*NFCPATCH Performans Raporu — ${summary.business.business_name}*`,
+      `📍 Şehir: ${summary.business.city || 'İzmir'}`,
+      `💳 Kart Sayısı: ${summary.activeCount} Aktif / ${summary.cardCount} Toplam`,
+      `📊 Toplam Okutma: ${summary.totalScans} (QR: ${summary.qrScans} | NFC: ${summary.nfcScans})`,
+      `🔗 Hedef Link: ${summary.business.google_review_url}`,
+    ].join('\n')
+
+    try {
+      await navigator.clipboard.writeText(text)
+      showToast(`${summary.business.business_name} WhatsApp raporu kopyalandı.`)
+    } catch {
+      showToast('Rapor kopyalanamadı.')
+    }
+  }
+
   function renderStatusBadge(status: ProductStatus) {
     if (status === 'active') {
       return (
@@ -647,7 +1021,10 @@ export default function DashboardPage() {
 
             <button
               type="button"
-              onClick={() => setIsPrintModalOpen(true)}
+              onClick={() => {
+                setPrintSelectedOnly(false)
+                setIsPrintModalOpen(true)
+              }}
               className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4 text-[#10b981]" />
@@ -735,55 +1112,190 @@ export default function DashboardPage() {
               <p className="text-2xl sm:text-3xl font-bold text-[#1d1d1f] dark:text-[#fafafa] font-mono">
                 {kpis.scans}
               </p>
+              <div className="flex items-center gap-2 text-[11px] font-mono text-[#6e6e73] dark:text-zinc-400 pt-0.5">
+                <span className="inline-flex items-center gap-1 text-[#10b981]">
+                  <QrCode className="w-3 h-3" />
+                  QR: {qrScans}
+                </span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1 text-[#f59e0b]">
+                  <Wifi className="w-3 h-3" />
+                  NFC: {nfcScans}
+                </span>
+              </div>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-[#10b981]">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-[#10b981] shrink-0">
               <BarChart3 className="w-5 h-5" />
             </div>
           </div>
         </section>
 
+        {/* Collapsible Live Scan Feed ("Son 10 Canlı Okutma") */}
+        <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs dark:shadow-none">
+          <button
+            type="button"
+            onClick={() => setShowLiveFeed((v) => !v)}
+            className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-[#f5f5f7]/60 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="w-2 h-2 rounded-full bg-[#10b981] animate-pulse" />
+              <Activity className="w-4 h-4 text-[#10b981]" />
+              <span className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+                Son 10 Canlı Okutma
+              </span>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
+                {recentScans.length}
+              </span>
+            </div>
+            {showLiveFeed ? (
+              <ChevronUp className="w-4 h-4 text-[#6e6e73] dark:text-zinc-400" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#6e6e73] dark:text-zinc-400" />
+            )}
+          </button>
+
+          {showLiveFeed && (
+            <div className="border-t border-black/[0.08] dark:border-zinc-800 px-4 sm:px-5 py-3">
+              {recentScans.length === 0 ? (
+                <p className="text-xs text-[#6e6e73] dark:text-zinc-500 py-3 text-center">
+                  Henüz okutma kaydı bulunmuyor.
+                </p>
+              ) : (
+                <div className="divide-y divide-black/[0.06] dark:divide-zinc-800">
+                  {recentScans.map((ev) => {
+                    const evProd = ev.products
+                    const evBiz = evProd?.businesses
+                      ? Array.isArray(evProd.businesses)
+                        ? evProd.businesses[0]
+                        : evProd.businesses
+                      : null
+                    return (
+                      <div
+                        key={ev.id}
+                        className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+                            {evProd?.display_code || 'QR-????'}
+                          </span>
+                          <span className="text-[#6e6e73] dark:text-zinc-400 truncate">
+                            {evBiz?.business_name || 'Tanımsız İşletme'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium border ${
+                              ev.source === 'nfc'
+                                ? 'bg-amber-50 dark:bg-[#f59e0b]/10 text-amber-700 dark:text-[#f59e0b] border-amber-200 dark:border-[#f59e0b]/25'
+                                : ev.source === 'qr'
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20'
+                                  : 'bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400 border-black/[0.08] dark:border-zinc-700'
+                            }`}
+                          >
+                            {ev.source === 'nfc' ? (
+                              <Wifi className="w-3 h-3" />
+                            ) : (
+                              <QrCode className="w-3 h-3" />
+                            )}
+                            {ev.source.toUpperCase()}
+                          </span>
+                          <span className="text-[11px] text-[#6e6e73] dark:text-zinc-500 font-mono">
+                            {new Date(ev.created_at).toLocaleString('tr-TR', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
         {/* Filter Bar & Search */}
         <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 space-y-4 shadow-xs dark:shadow-none">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Filter Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-              {(
-                [
-                  { key: 'all', label: `Tümü (${products.length})` },
-                  {
-                    key: 'unassigned',
-                    label: `Boşta (${kpis.unassigned})`,
-                  },
-                  { key: 'active', label: `Aktif (${kpis.active})` },
-                  {
-                    key: 'disabled',
-                    label: `Pasif (${products.filter((p) => p.status === 'disabled').length})`,
-                  },
-                ] as const
-              ).map((tab) => (
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* View Switcher: Ürünler | İşletmeler */}
+              <div className="inline-flex items-center bg-[#f5f5f7] dark:bg-[#09090b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
                 <button
-                  key={tab.key}
                   type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    activeTab === tab.key
-                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
-                      : 'bg-[#f5f5f7] dark:bg-[#09090b] text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800'
+                  onClick={() => setViewMode('products')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    viewMode === 'products'
+                      ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] shadow-xs dark:shadow-none'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
                   }`}
                 >
-                  {tab.label}
+                  <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
+                  <span>Ürünler ({products.length})</span>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setViewMode('businesses')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    viewMode === 'businesses'
+                      ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] shadow-xs dark:shadow-none'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+                  }`}
+                >
+                  <Building2 className="w-3.5 h-3.5 text-[#10b981]" />
+                  <span>İşletmeler ({businesses.length})</span>
+                </button>
+              </div>
+
+              {/* Filter Tabs (Products View only) */}
+              {viewMode === 'products' && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                  {(
+                    [
+                      { key: 'all', label: `Tümü (${products.length})` },
+                      {
+                        key: 'unassigned',
+                        label: `Boşta (${kpis.unassigned})`,
+                      },
+                      { key: 'active', label: `Aktif (${kpis.active})` },
+                      {
+                        key: 'disabled',
+                        label: `Pasif (${products.filter((p) => p.status === 'disabled').length})`,
+                      },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                        activeTab === tab.key
+                          ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                          : 'bg-[#f5f5f7] dark:bg-[#09090b] text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Real-time Search */}
-            <div className="relative w-full md:w-80">
+            <div className="relative w-full lg:w-80">
               <Search className="w-4 h-4 text-[#6e6e73] dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Kod (QR-0001) veya işletme ara..."
+                placeholder={
+                  viewMode === 'businesses'
+                    ? 'İşletme adı, şehir veya link ara...'
+                    : 'Kod (QR-0001) veya işletme ara...'
+                }
                 className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl pl-10 pr-8 py-2 text-xs sm:text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73] dark:placeholder:text-zinc-500"
               />
               {searchQuery && (
@@ -798,12 +1310,91 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Loading / Empty States */}
+          {/* Loading / Content */}
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-[#6e6e73] dark:text-zinc-400">
               <Loader2 className="w-6 h-6 animate-spin text-[#10b981]" />
-              <span className="text-xs">Ürün envanteri yükleniyor...</span>
+              <span className="text-xs">Veriler yükleniyor...</span>
             </div>
+          ) : viewMode === 'businesses' ? (
+            businessSummaries.length === 0 ? (
+              <div className="py-14 text-center space-y-2 border border-dashed border-black/[0.12] dark:border-zinc-800 rounded-xl bg-[#f5f5f7]/60 dark:bg-[#09090b]/50">
+                <Building2 className="w-8 h-8 text-[#6e6e73] dark:text-zinc-600 mx-auto" />
+                <p className="text-sm font-medium text-[#1d1d1f] dark:text-zinc-300">
+                  Kayıtlı işletme bulunamadı
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {businessSummaries.map((item) => (
+                  <div
+                    key={item.business.id}
+                    className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <Building2 className="w-4 h-4 text-[#10b981] shrink-0" />
+                            <h3 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
+                              {item.business.business_name}
+                            </h3>
+                          </div>
+                          <p className="text-xs text-[#6e6e73] dark:text-zinc-400 mt-0.5">
+                            {item.business.city || 'İzmir'}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 text-xs font-mono">
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 font-semibold">
+                            {item.activeCount}/{item.cardCount} Kart
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 font-semibold">
+                            {item.totalScans} Okutma
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3 space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-[#6e6e73] dark:text-zinc-400">
+                          <span>Hedef Google Yorum Linki</span>
+                          <span className="font-mono">
+                            QR: {item.qrScans} • NFC: {item.nfcScans}
+                          </span>
+                        </div>
+                        <a
+                          href={item.business.google_review_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-mono text-[#10b981] hover:underline break-all block"
+                        >
+                          {item.business.google_review_url}
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => openBusinessEditModal(item.business)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold py-2 px-3 rounded-xl text-xs transition-colors cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Tüm Kartların Linkini Güncelle</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyBusinessReport(item)}
+                        className="inline-flex items-center justify-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium py-2 px-3 rounded-xl text-xs transition-colors cursor-pointer"
+                      >
+                        <Share2 className="w-3.5 h-3.5 text-[#10b981]" />
+                        <span>WhatsApp Rapor Özeti Kopyala</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           ) : filteredProducts.length === 0 ? (
             <div className="py-14 text-center space-y-3 border border-dashed border-black/[0.12] dark:border-zinc-800 rounded-xl bg-[#f5f5f7]/60 dark:bg-[#09090b]/50">
               <QrCode className="w-8 h-8 text-[#6e6e73] dark:text-zinc-600 mx-auto" />
@@ -831,6 +1422,15 @@ export default function DashboardPage() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-[#f5f5f7] dark:bg-[#09090b] border-b border-black/[0.08] dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-[#6e6e73] dark:text-zinc-400">
+                      <th className="py-3 px-3 w-10">
+                        <input
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleSelectAllVisible}
+                          aria-label="Tümünü Seç"
+                          className="w-4 h-4 rounded accent-[#10b981] cursor-pointer"
+                        />
+                      </th>
                       <th className="py-3 px-4">Kod</th>
                       <th className="py-3 px-4">NFC Tipi</th>
                       <th className="py-3 px-4">Durum</th>
@@ -841,11 +1441,25 @@ export default function DashboardPage() {
                   <tbody className="divide-y divide-black/[0.06] dark:divide-zinc-800 text-sm">
                     {filteredProducts.map((product) => {
                       const biz = getProductBusiness(product)
+                      const isSelected = selectedIds.has(product.id)
                       return (
                         <tr
                           key={product.id}
-                          className="hover:bg-[#f5f5f7]/70 dark:hover:bg-zinc-900/50 transition-colors"
+                          className={`transition-colors ${
+                            isSelected
+                              ? 'bg-emerald-50/70 dark:bg-emerald-500/5'
+                              : 'hover:bg-[#f5f5f7]/70 dark:hover:bg-zinc-900/50'
+                          }`}
                         >
+                          <td className="py-3.5 px-3">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelectProduct(product.id)}
+                              aria-label={`${product.display_code} seç`}
+                              className="w-4 h-4 rounded accent-[#10b981] cursor-pointer"
+                            />
+                          </td>
                           <td className="py-3.5 px-4 font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
                             <div>{product.display_code}</div>
                             <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 font-normal">
@@ -892,7 +1506,7 @@ export default function DashboardPage() {
                             )}
                           </td>
                           <td className="py-3.5 px-4">
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-1.5">
                               {product.status === 'unassigned' ? (
                                 <button
                                   type="button"
@@ -934,6 +1548,16 @@ export default function DashboardPage() {
 
                               <button
                                 type="button"
+                                onClick={() => handleCopyNfcUrl(product)}
+                                title={`NFC Chip URL Kopyala: https://nfcpatch.link/r/${product.product_code}?s=nfc`}
+                                className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+                              >
+                                <Wifi className="w-3.5 h-3.5 text-[#f59e0b]" />
+                                <span>NFC</span>
+                              </button>
+
+                              <button
+                                type="button"
                                 onClick={() => openTestModal(product)}
                                 className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                               >
@@ -953,13 +1577,25 @@ export default function DashboardPage() {
               <div className="md:hidden grid grid-cols-1 gap-3">
                 {filteredProducts.map((product) => {
                   const biz = getProductBusiness(product)
+                  const isSelected = selectedIds.has(product.id)
                   return (
                     <div
                       key={product.id}
-                      className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3"
+                      className={`border rounded-xl p-4 space-y-3 transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-50/60 dark:bg-emerald-500/5 border-[#10b981]'
+                          : 'bg-[#f5f5f7] dark:bg-[#09090b] border-black/[0.08] dark:border-zinc-800'
+                      }`}
                     >
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelectProduct(product.id)}
+                            aria-label={`${product.display_code} seç`}
+                            className="w-4 h-4 rounded accent-[#10b981] cursor-pointer"
+                          />
                           <span className="font-mono font-bold text-base text-[#1d1d1f] dark:text-[#fafafa]">
                             {product.display_code}
                           </span>
@@ -1032,6 +1668,15 @@ export default function DashboardPage() {
                             </button>
                           </>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyNfcUrl(product)}
+                          className="inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
+                        >
+                          <Wifi className="w-3.5 h-3.5 text-[#f59e0b]" />
+                          <span>NFC</span>
+                        </button>
 
                         <button
                           type="button"
@@ -1655,11 +2300,321 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Floating Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-3xl bg-white/95 dark:bg-[#18181b]/95 backdrop-blur-xl border border-black/[0.1] dark:border-zinc-700 rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="px-2.5 py-1 rounded-full bg-[#10b981] text-white dark:text-zinc-950 text-xs font-bold font-mono">
+              {selectedIds.size}
+            </span>
+            <span className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+              Kart Seçili
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="text-xs text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] underline cursor-pointer"
+            >
+              Temizle
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openBulkAssignModal}
+              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>Toplu İşletmeye Ata</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={bulkStatusSubmitting}
+              onClick={() => handleBulkToggleStatus('disabled')}
+              className="inline-flex items-center gap-1.5 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/25 font-medium px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              <Power className="w-3.5 h-3.5" />
+              <span>Toplu Pasife Al</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={bulkStatusSubmitting}
+              onClick={() => handleBulkToggleStatus('active')}
+              className="inline-flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/25 font-medium px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Aktifleştir</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPrintSelectedOnly(true)
+                setIsPrintModalOpen(true)
+              }}
+              className="inline-flex items-center gap-1.5 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-[#10b981]" />
+              <span>Seçilenleri Matbaa PDF İndir</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 6: Bulk Assign to Business ("Toplu İşletmeye Ata") */}
+      {isBulkAssignOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[#10b981]" />
+                <h2 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
+                  Toplu İşletmeye Ata ({selectedIds.size} Kart)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBulkAssignOpen(false)}
+                className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleBulkAssignSubmit} className="p-6 space-y-4">
+              {bulkAssignError && (
+                <div className="flex items-start gap-2 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 p-3 rounded-xl text-xs">
+                  <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <span>{bulkAssignError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 bg-[#f5f5f7] dark:bg-[#09090b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setBulkAssignMode('existing')}
+                  className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    bulkAssignMode === 'existing'
+                      ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800'
+                      : 'text-[#6e6e73] dark:text-zinc-400'
+                  }`}
+                >
+                  Mevcut İşletme ({businesses.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkAssignMode('new')}
+                  className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    bulkAssignMode === 'new'
+                      ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800'
+                      : 'text-[#6e6e73] dark:text-zinc-400'
+                  }`}
+                >
+                  + Yeni İşletme
+                </button>
+              </div>
+
+              {bulkAssignMode === 'existing' ? (
+                <div>
+                  <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
+                    İşletme Seçin
+                  </label>
+                  <select
+                    value={bulkAssignBusinessId}
+                    onChange={(e) => setBulkAssignBusinessId(e.target.value)}
+                    className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
+                  >
+                    {businesses.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.business_name} ({b.city || 'İzmir'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
+                      İşletme Adı *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={bulkAssignNewName}
+                      onChange={(e) => setBulkAssignNewName(e.target.value)}
+                      placeholder="Örn: Bostanlı Kahve"
+                      className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
+                      Google Yorum Linki *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={bulkAssignNewUrl}
+                      onChange={(e) => setBulkAssignNewUrl(e.target.value)}
+                      placeholder="https://g.page/r/.../review"
+                      className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
+                      Şehir
+                    </label>
+                    <input
+                      type="text"
+                      value={bulkAssignNewCity}
+                      onChange={(e) => setBulkAssignNewCity(e.target.value)}
+                      className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsBulkAssignOpen(false)}
+                  className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 cursor-pointer"
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  disabled={bulkAssignSubmitting}
+                  className="inline-flex items-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                >
+                  {bulkAssignSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Atanıyor...</span>
+                    </>
+                  ) : (
+                    <span>{selectedIds.size} Kartı Ata &amp; Aktifleştir</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 7: Business Bulk Link Update ("Tüm Kartların Linkini Güncelle") */}
+      {editingBusiness && (
+        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[#10b981]" />
+                <h2 className="text-base font-bold text-[#1d1d1f] dark:text-[#fafafa]">
+                  Tüm Kartların Linkini Güncelle
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingBusiness(null)}
+                className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBusinessEdit} className="p-6 space-y-4">
+              {bizEditError && (
+                <div className="flex items-start gap-2 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 p-3 rounded-xl text-xs">
+                  <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <span>{bizEditError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
+                  İşletme Adı
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bizEditName}
+                  onChange={(e) => setBizEditName(e.target.value)}
+                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
+                  Yeni Hedef Google Yorum Linki
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bizEditUrl}
+                  onChange={(e) => setBizEditUrl(e.target.value)}
+                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300 mb-1">
+                  Şehir
+                </label>
+                <input
+                  type="text"
+                  value={bizEditCity}
+                  onChange={(e) => setBizEditCity(e.target.value)}
+                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingBusiness(null)}
+                  className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 cursor-pointer"
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  disabled={bizEditSubmitting}
+                  className="inline-flex items-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold px-5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                >
+                  {bizEditSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Güncelleniyor...</span>
+                    </>
+                  ) : (
+                    <span>Tüm Kartları Güncelle</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-20 right-4 z-50 bg-[#1d1d1f] dark:bg-zinc-900 text-white border border-black/10 dark:border-zinc-700 px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 text-xs font-medium">
+          <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       {/* MODAL 5: Print-Ready PDF & CSV Exporter ("Matbaa Baskı Çıktısı") */}
       <PrintExportModal
         isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
+        onClose={() => {
+          setIsPrintModalOpen(false)
+          setPrintSelectedOnly(false)
+        }}
         products={products}
+        selectedProductIds={printSelectedOnly ? Array.from(selectedIds) : []}
       />
     </div>
   )

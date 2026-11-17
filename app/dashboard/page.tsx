@@ -951,7 +951,7 @@ export default function DashboardPage() {
     if (status === 'active') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] dark:bg-emerald-400" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] dark:bg-emerald-400 animate-pulse" />
           Aktif
         </span>
       )
@@ -1062,71 +1062,107 @@ export default function DashboardPage() {
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
         {/* 4-Column Responsive KPI Grid */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md dark:hover:border-zinc-700">
             <div className="space-y-1">
               <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
                 Toplam Stok
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-[#1d1d1f] dark:text-[#fafafa] font-mono">
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] font-mono tabular-nums">
                 {kpis.total}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#f5f5f7] dark:bg-zinc-800/80 border border-black/[0.08] dark:border-zinc-800 flex items-center justify-center text-[#1d1d1f] dark:text-zinc-300">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#f5f5f7] dark:bg-zinc-800/80 border border-black/[0.08] dark:border-zinc-700/60 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center text-[#1d1d1f] dark:text-zinc-300 shadow-xs">
               <Package className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md dark:hover:border-zinc-700">
             <div className="space-y-1">
               <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
                 Aktif Kartlar
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-[#10b981] font-mono">
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#10b981] font-mono tabular-nums">
                 {kpis.active}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-[#10b981]">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 ring-1 ring-inset ring-white/60 dark:ring-emerald-400/10 flex items-center justify-center text-[#10b981] shadow-xs">
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md dark:hover:border-zinc-700">
             <div className="space-y-1">
               <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
                 Boşta Stok
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-[#f59e0b] font-mono">
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#f59e0b] font-mono tabular-nums">
                 {kpis.unassigned}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-50 dark:bg-[#f59e0b]/10 border border-amber-200 dark:border-[#f59e0b]/20 flex items-center justify-center text-[#f59e0b]">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-50 dark:bg-[#f59e0b]/10 border border-amber-200 dark:border-[#f59e0b]/25 ring-1 ring-inset ring-white/60 dark:ring-amber-400/10 flex items-center justify-center text-[#f59e0b] shadow-xs">
               <Clock className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs dark:shadow-none">
-            <div className="space-y-1">
-              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
-                Toplam Okutma
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold text-[#1d1d1f] dark:text-[#fafafa] font-mono">
-                {kpis.scans}
-              </p>
-              <div className="flex items-center gap-2 text-[11px] font-mono text-[#6e6e73] dark:text-zinc-400 pt-0.5">
-                <span className="inline-flex items-center gap-1 text-[#10b981]">
-                  <QrCode className="w-3 h-3" />
-                  QR: {qrScans}
-                </span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1 text-[#f59e0b]">
-                  <Wifi className="w-3 h-3" />
-                  NFC: {nfcScans}
-                </span>
+          <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 shadow-xs dark:shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md dark:hover:border-zinc-700">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
+                  Toplam Okutma
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] font-mono tabular-nums">
+                  {kpis.scans}
+                </p>
+              </div>
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 ring-1 ring-inset ring-white/60 dark:ring-emerald-400/10 flex items-center justify-center text-[#10b981] shrink-0 shadow-xs">
+                <BarChart3 className="w-5 h-5" />
               </div>
             </div>
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center text-[#10b981] shrink-0">
-              <BarChart3 className="w-5 h-5" />
-            </div>
+
+            {(() => {
+              const totalSourceScans = qrScans + nfcScans
+              const qrPct =
+                totalSourceScans > 0
+                  ? Math.round((qrScans / totalSourceScans) * 100)
+                  : 50
+              const nfcPct = totalSourceScans > 0 ? 100 - qrPct : 50
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#6e6e73] dark:text-zinc-400">
+                    <span className="inline-flex items-center gap-1 text-[#10b981]">
+                      <QrCode className="w-3 h-3" />
+                      QR: {qrScans}
+                      {totalSourceScans > 0 && (
+                        <span className="opacity-75">({qrPct}%)</span>
+                      )}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[#f59e0b]">
+                      <Wifi className="w-3 h-3" />
+                      NFC: {nfcScans}
+                      {totalSourceScans > 0 && (
+                        <span className="opacity-75">({nfcPct}%)</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-zinc-800 overflow-hidden flex">
+                    {totalSourceScans > 0 ? (
+                      <>
+                        <div
+                          className="h-full bg-[#10b981] transition-all duration-500"
+                          style={{ width: `${qrPct}%` }}
+                        />
+                        <div
+                          className="h-full bg-[#f59e0b] transition-all duration-500"
+                          style={{ width: `${nfcPct}%` }}
+                        />
+                      </>
+                    ) : (
+                      <div className="h-full w-full bg-black/[0.06] dark:bg-zinc-800" />
+                    )}
+                  </div>
+                </div>
+              )
+            })()}
           </div>
         </section>
 
@@ -1329,7 +1365,7 @@ export default function DashboardPage() {
                 {businessSummaries.map((item) => (
                   <div
                     key={item.business.id}
-                    className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
+                    className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:border-black/[0.15] dark:hover:border-zinc-700 hover:shadow-sm"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
@@ -1445,10 +1481,10 @@ export default function DashboardPage() {
                       return (
                         <tr
                           key={product.id}
-                          className={`transition-colors ${
+                          className={`transition-all duration-200 ${
                             isSelected
                               ? 'bg-emerald-50/70 dark:bg-emerald-500/5'
-                              : 'hover:bg-[#f5f5f7]/70 dark:hover:bg-zinc-900/50'
+                              : 'hover:bg-[#f5f5f7]/80 dark:hover:bg-zinc-900/60'
                           }`}
                         >
                           <td className="py-3.5 px-3">
@@ -1581,10 +1617,10 @@ export default function DashboardPage() {
                   return (
                     <div
                       key={product.id}
-                      className={`border rounded-xl p-4 space-y-3 transition-colors ${
+                      className={`border rounded-xl p-4 space-y-3 transition-all duration-200 ${
                         isSelected
                           ? 'bg-emerald-50/60 dark:bg-emerald-500/5 border-[#10b981]'
-                          : 'bg-[#f5f5f7] dark:bg-[#09090b] border-black/[0.08] dark:border-zinc-800'
+                          : 'bg-[#f5f5f7] dark:bg-[#09090b] border-black/[0.08] dark:border-zinc-800 hover:border-black/[0.15] dark:hover:border-zinc-700 hover:shadow-sm'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1698,7 +1734,7 @@ export default function DashboardPage() {
 
       {/* MODAL 1: Batch Product & QR Generator ("Yeni Parti Üret") */}
       {isBatchModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1820,7 +1856,7 @@ export default function DashboardPage() {
 
       {/* MODAL 2: Quick Field Activation ("Aktive Et") */}
       {isActivateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -2054,7 +2090,7 @@ export default function DashboardPage() {
 
       {/* MODAL 3: Edit Product / Business Link ("Linki Düzenle") */}
       {isEditModalOpen && editingProduct && (
-        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2175,7 +2211,7 @@ export default function DashboardPage() {
 
       {/* MODAL 4: Live QR Test ("Canlı QR Testi") */}
       {testingProduct && (
-        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -2366,7 +2402,7 @@ export default function DashboardPage() {
 
       {/* MODAL 6: Bulk Assign to Business ("Toplu İşletmeye Ata") */}
       {isBulkAssignOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2506,7 +2542,7 @@ export default function DashboardPage() {
 
       {/* MODAL 7: Business Bulk Link Update ("Tüm Kartların Linkini Güncelle") */}
       {editingBusiness && (
-        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2">

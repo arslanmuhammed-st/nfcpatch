@@ -49,8 +49,14 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] flex flex-col items-center justify-center px-4 py-12 transition-colors duration-200">
-      <div className="w-full max-w-md space-y-6">
+    <main className="relative overflow-hidden min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] flex flex-col items-center justify-center px-4 py-12 transition-colors duration-200">
+      {/* Subtle Radial Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-emerald-500/[0.12] dark:bg-emerald-500/[0.14] blur-[110px]"
+      />
+
+      <div className="relative z-10 w-full max-w-md space-y-6">
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -67,7 +73,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl dark:shadow-2xl space-y-6">
+        <div className="bg-white/75 dark:bg-[#18181b]/75 backdrop-blur-2xl border border-black/[0.08] dark:border-white/10 ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-6 sm:p-8 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.12)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] space-y-6 transition-all duration-300">
           <div className="space-y-2 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -108,7 +114,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@nfcpatch.link"
-                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73]/60 dark:placeholder:text-zinc-600 transition-colors"
+                  className="w-full bg-[#f5f5f7]/80 dark:bg-[#09090b]/80 border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:ring-4 focus:ring-emerald-500/15 focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73]/60 dark:placeholder:text-zinc-600 transition-all duration-200"
                 />
               </div>
             </div>
@@ -130,7 +136,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73]/60 dark:placeholder:text-zinc-600 transition-colors"
+                  className="w-full bg-[#f5f5f7]/80 dark:bg-[#09090b]/80 border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:ring-4 focus:ring-emerald-500/15 focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73]/60 dark:placeholder:text-zinc-600 transition-all duration-200"
                 />
               </div>
             </div>
@@ -138,7 +144,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#10b981] hover:bg-[#059669] disabled:opacity-60 text-white dark:text-zinc-950 font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full bg-[#10b981] hover:bg-[#059669] disabled:opacity-60 text-white dark:text-zinc-950 font-semibold py-2.5 px-4 rounded-xl text-sm shadow-md shadow-emerald-500/20 hover:shadow-emerald-500/30 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>

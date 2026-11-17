@@ -6,17 +6,16 @@ import {
   Lock,
   MessageCircle,
   Smartphone,
-  RefreshCw,
   Layers,
   ShieldCheck,
   Cpu,
   Check,
-  Zap,
   BarChart3,
   MapPin,
   ArrowUpRight,
 } from 'lucide-react'
 import ThemeToggle from '@/components/ThemeToggle'
+import HeroCoasterShowcase from '@/components/HeroCoasterShowcase'
 
 const WHATSAPP_BASE_URL =
   'https://wa.me/905070982901?text=Merhaba%2C%20NFCPATCH%20Google%20Yorum%20kartlar%C4%B1%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.'
@@ -206,56 +205,28 @@ export default function HomePage() {
           </div>
 
           {/* Floating Hardware Stage */}
-          <div className="max-w-4xl mx-auto mt-14 sm:mt-16">
-            <div className="relative rounded-[36px] bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 px-6 py-10 sm:p-14 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.08)] dark:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.6)] overflow-hidden">
-              {/* Floating Spec Badge: Top Left (Desktop) */}
-              <div className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-black/[0.08] dark:border-zinc-800 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.12)] text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa] absolute top-10 left-10 z-20">
-                <Zap className="w-3.5 h-3.5 text-[#10b981]" />
-                <span>1 Saniyede Açılır</span>
-              </div>
+          <HeroCoasterShowcase />
 
-              {/* Floating Spec Badge: Top Right (Desktop) */}
-              <div className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-black/[0.08] dark:border-zinc-800 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.12)] text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa] absolute top-24 right-10 z-20">
-                <Smartphone className="w-3.5 h-3.5 text-[#1d1d1f] dark:text-[#fafafa]" />
-                <span>Uygulama Gerekmez</span>
-              </div>
-
-              {/* Floating Spec Badge: Bottom Left (Desktop) */}
-              <div className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-black/[0.08] dark:border-zinc-800 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.12)] text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa] absolute bottom-10 left-12 z-20">
-                <RefreshCw className="w-3.5 h-3.5 text-[#10b981]" />
-                <span>Uzaktan Güncellenir</span>
-              </div>
-
-              {/* Realistic 3mm Clear Acrylic Coaster Frame */}
-              <div className="relative z-10 max-w-[300px] sm:max-w-[360px] mx-auto">
-                <div className="relative p-3 sm:p-3.5 rounded-[30px] bg-gradient-to-br from-white via-white/80 to-white/60 dark:from-zinc-700/60 dark:via-zinc-800/50 dark:to-zinc-900/60 border border-black/[0.08] dark:border-white/15 shadow-[0_28px_60px_-16px_rgba(0,0,0,0.18),inset_0_1px_1px_rgba(255,255,255,1)] dark:shadow-[0_28px_60px_-16px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.2)]">
-                  <div className="rounded-[22px] overflow-hidden bg-white border border-black/[0.05] dark:border-white/10 aspect-square">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/template-card.png"
-                      alt="NFCPATCH 10×10 cm 3mm Şeffaf Pleksi Google Yorum Standı"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Mobile Spec Badges */}
-              <div className="mt-8 flex md:hidden flex-wrap items-center justify-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa] shadow-sm">
-                  <Zap className="w-3.5 h-3.5 text-[#10b981]" />
-                  1 Saniyede Açılır
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa] shadow-sm">
-                  <Smartphone className="w-3.5 h-3.5 text-[#1d1d1f] dark:text-[#fafafa]" />
-                  Uygulama Gerekmez
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa] shadow-sm">
-                  <RefreshCw className="w-3.5 h-3.5 text-[#10b981]" />
-                  Uzaktan Güncellenir
-                </span>
-              </div>
-            </div>
+          {/* Crisp Trust Bar */}
+          <div className="max-w-4xl mx-auto mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-[13px] font-medium tracking-tight text-[#6e6e73] dark:text-zinc-400 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-[#1d1d1f] dark:text-zinc-200">
+              <Check className="w-3.5 h-3.5 text-[#10b981]" />
+              Aylık Ücret Yok
+            </span>
+            <span className="text-black/20 dark:text-zinc-700" aria-hidden="true">
+              •
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#1d1d1f] dark:text-zinc-200">
+              <Layers className="w-3.5 h-3.5 text-[#10b981]" />
+              3mm Lazer Kesim Pleksi
+            </span>
+            <span className="text-black/20 dark:text-zinc-700" aria-hidden="true">
+              •
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#1d1d1f] dark:text-zinc-200">
+              <Cpu className="w-3.5 h-3.5 text-[#10b981]" />
+              NTAG213 Çip
+            </span>
           </div>
         </section>
 
@@ -280,9 +251,9 @@ export default function HomePage() {
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
               {/* Bento Card 1 (Wide) */}
-              <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+              <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 flex items-center justify-center shadow-sm">
+                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
                     <Layers className="w-5 h-5 text-[#10b981]" />
                   </div>
                   <span className="text-xs font-medium px-3 py-1 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
@@ -290,7 +261,7 @@ export default function HomePage() {
                   </span>
                 </div>
                 <div className="mt-10">
-                  <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1d1d1f] dark:text-[#fafafa]">
+                  <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] tabular-nums">
                     10×10 cm 3mm Şeffaf Pleksi
                   </h3>
                   <p className="mt-2.5 text-sm sm:text-base text-[#6e6e73] dark:text-zinc-400 leading-relaxed max-w-xl">
@@ -302,9 +273,9 @@ export default function HomePage() {
               </div>
 
               {/* Bento Card 2 (Compact) */}
-              <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+              <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 flex items-center justify-center shadow-sm">
+                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
                     <ShieldCheck className="w-5 h-5 text-[#10b981]" />
                   </div>
                   <span className="text-xs font-medium px-3 py-1 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
@@ -323,12 +294,12 @@ export default function HomePage() {
               </div>
 
               {/* Bento Card 3 (Compact) */}
-              <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+              <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 flex items-center justify-center shadow-sm">
+                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
                     <Cpu className="w-5 h-5 text-[#10b981]" />
                   </div>
-                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
+                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400 tabular-nums">
                     NTAG213 / On-Metal
                   </span>
                 </div>
@@ -345,9 +316,9 @@ export default function HomePage() {
               </div>
 
               {/* Bento Card 4 (Wide) */}
-              <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px]">
+              <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 flex items-center justify-center shadow-sm">
+                  <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
                     <QrCode className="w-5 h-5 text-[#10b981]" />
                   </div>
                   <span className="text-xs font-medium px-3 py-1 rounded-full bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
@@ -393,14 +364,14 @@ export default function HomePage() {
                 return (
                   <div
                     key={item.number}
-                    className="rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 flex flex-col justify-between"
+                    className="rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 flex flex-col justify-between transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]"
                   >
                     <div>
                       <div className="flex items-center justify-between mb-8">
-                        <span className="text-sm font-mono font-semibold text-[#10b981]">
+                        <span className="text-sm font-mono font-semibold text-[#10b981] tabular-nums">
                           {item.number}
                         </span>
-                        <div className="w-10 h-10 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 flex items-center justify-center shadow-sm">
+                        <div className="w-10 h-10 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
                           <Icon
                             className={`w-5 h-5 ${
                               item.isStarStep
@@ -446,15 +417,15 @@ export default function HomePage() {
               {PACKAGES.map((pkg) => (
                 <div
                   key={pkg.name}
-                  className={`rounded-3xl bg-white dark:bg-[#18181b] p-8 flex flex-col justify-between transition-shadow ${
+                  className={`rounded-3xl bg-white dark:bg-[#18181b] p-8 flex flex-col justify-between transition-all duration-500 hover:-translate-y-0.5 ${
                     pkg.popular
-                      ? 'border border-[#10b981]/40 ring-1 ring-[#10b981]/20 shadow-[0_24px_60px_-20px_rgba(16,185,129,0.2)]'
-                      : 'border border-black/[0.08] dark:border-zinc-800 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.06)] dark:shadow-none'
+                      ? 'border border-[#10b981]/40 ring-1 ring-[#10b981]/20 shadow-[0_24px_60px_-20px_rgba(16,185,129,0.2)] hover:shadow-[0_28px_64px_-18px_rgba(16,185,129,0.28)]'
+                      : 'border border-black/[0.08] dark:border-zinc-800 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.06)] dark:shadow-none hover:border-black/[0.14] dark:hover:border-zinc-700'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-4 min-h-[26px]">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-[#6e6e73] dark:text-zinc-400">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#6e6e73] dark:text-zinc-400 tabular-nums">
                         {pkg.quantity}
                       </span>
                       {pkg.popular && pkg.badge && (

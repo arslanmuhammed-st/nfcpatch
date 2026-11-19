@@ -16,6 +16,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "NFCPATCH — Dinamik QR & NFC Yönetim Sistemi",
   description: "NFCPATCH akıllı Google Yorum ve NFC/QR yönlendirme altyapısı",
+  icons: {
+    icon: "/icon.png?v=2",
+    apple: "/icon.png?v=2",
+  },
 };
 
 const themeInitScript = `

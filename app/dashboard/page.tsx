@@ -984,9 +984,15 @@ export default function DashboardPage() {
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              src="/logo-light.png"
+              alt="NFCPATCH"
+              className="h-9 w-auto object-contain block dark:hidden"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               src="/logo.png"
               alt="NFCPATCH"
-              className="h-9 w-auto drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+              className="h-9 w-auto object-contain hidden dark:block"
             />
             <div className="hidden sm:block border-l border-black/[0.08] dark:border-zinc-800 pl-3">
               <div className="flex items-center gap-2">

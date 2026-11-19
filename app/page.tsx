@@ -102,9 +102,15 @@ export default function HomePage() {
           <Link href="/" className="flex items-center shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              src="/logo-light.png"
+              alt="NFCPATCH"
+              className="h-9 w-auto object-contain block dark:hidden"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               src="/logo.png"
               alt="NFCPATCH"
-              className="h-9 w-auto drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+              className="h-9 w-auto object-contain hidden dark:block"
             />
           </Link>
 
@@ -483,7 +489,21 @@ export default function HomePage() {
       {/* 6. Minimal Apple-Style Footer */}
       <footer className="border-t border-black/[0.08] dark:border-zinc-800 bg-[#ffffff] dark:bg-[#09090b] py-10 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6e6e73] dark:text-zinc-400">
-          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-4 text-center sm:text-left">
+            <Link href="/" className="flex items-center shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-light.png"
+                alt="NFCPATCH"
+                className="h-9 w-auto object-contain block dark:hidden"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt="NFCPATCH"
+                className="h-9 w-auto object-contain hidden dark:block"
+              />
+            </Link>
             <span className="font-medium text-[#1d1d1f] dark:text-[#fafafa]">
               © 2026 NFCPATCH
             </span>

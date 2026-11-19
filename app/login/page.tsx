@@ -77,9 +77,15 @@ export default function LoginPage() {
           <div className="space-y-2 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              src="/logo-light.png"
+              alt="NFCPATCH"
+              className="h-9 w-auto object-contain mx-auto block dark:hidden"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               src="/logo.png"
               alt="NFCPATCH"
-              className="h-9 w-auto mx-auto drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+              className="h-9 w-auto object-contain mx-auto hidden dark:block"
             />
             <h1 className="text-xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] pt-1">
               NFCPATCH Admin Panel

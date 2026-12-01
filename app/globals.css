@@ -2,10 +2,42 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --nfcpatch-canvas: #f7f7f9;
+  --nfcpatch-surface: #ffffff;
+  --nfcpatch-surface-elevated: #f1f2f5;
+  --nfcpatch-border: rgba(17, 17, 20, 0.09);
+  --nfcpatch-text-primary: #111114;
+  --nfcpatch-text-secondary: #5c5e66;
+  --nfcpatch-accent: #10b981;
+}
+
+:root.dark {
+  --nfcpatch-canvas: #09090b;
+  --nfcpatch-surface: #111114;
+  --nfcpatch-surface-elevated: #18181b;
+  --nfcpatch-border: rgba(255, 255, 255, 0.08);
+  --nfcpatch-text-primary: #fafafa;
+  --nfcpatch-text-secondary: #a1a1aa;
+  --nfcpatch-accent: #10b981;
+}
+
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: clip;
+  text-rendering: optimizeLegibility;
+}
+
+/* Hide scrollbars on horizontal filter rails while keeping touch scroll smooth */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

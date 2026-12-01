@@ -12,9 +12,15 @@ import {
   getProductBusiness,
 } from '@/types/database'
 import { CARD_TYPE_META, getCardDestinationPreview } from '@/utils/cards'
-import { CardTypeBadge, StatusBadge } from './shared'
+import { CardTypeBadge, CardTypeIcon, StatusBadge } from './shared'
 import { ToastType } from './ToastContainer'
 import BulkAssignModal from './BulkAssignModal'
+import CardDetailDrawer from './CardDetailDrawer'
+import {
+  EmptyState,
+  Pagination,
+  Skeleton,
+} from '@/components/ui/primitives'
 import {
   Search,
   X,
@@ -25,15 +31,13 @@ import {
   Wifi,
   QrCode,
   PlusCircle,
-  ChevronLeft,
-  ChevronRight,
   Printer,
   CheckSquare,
   Loader2,
   MoreHorizontal,
   Copy,
   KeyRound,
-  Filter,
+  Eye,
 } from 'lucide-react'
 
 const PAGE_SIZE = 25
@@ -98,8 +102,9 @@ const InventoryManager = React.memo(function InventoryManager({
   const [searchInput, setSearchInput] = useState<string>('')
   const [debouncedSearch, setDebouncedSearch] = useState<string>('')
 
-  // Row selection & overflow menu state
+  // Selection, detail drawer & row overflow menu
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [bulkSubmitting, setBulkSubmitting] = useState<boolean>(false)
@@ -115,7 +120,15 @@ const InventoryManager = React.memo(function InventoryManager({
     return () => clearTimeout(timer)
   }, [searchInput])
 
-  // Close row action dropdown on outside click or Escape; press '/' to focus search
+  // Keep detailProduct synchronized after status edits/refreshes
+  useEffect(() => {
+    if (!detailProduct) return
+    const updated = products.find((p) => p.id === detailProduct.id)
+    if (updated) {
+      setDetailProduct(updated)
+    }
+  }, [products, detailProduct])
+
   useEffect(() => {
     function handleDocumentClick(e: MouseEvent) {
       const target = e.target as HTMLElement | null
@@ -251,7 +264,7 @@ const InventoryManager = React.memo(function InventoryManager({
         setProducts(loadedRows)
         setTotalCount(count ?? 0)
 
-        // Fetch per-card QR / NFC scan counts for the visible 25 cards
+        // Fetch per-card QR / NFC scan counts for the visible page
         const visibleIds = loadedRows.map((p) => p.id)
         if (visibleIds.length > 0) {
           const { data: scanRows } = await supabase
@@ -306,6 +319,18 @@ const InventoryManager = React.memo(function InventoryManager({
       setPage(totalPages)
     }
   }, [page, totalPages])
+
+  const copyWithToast = useCallback(
+    async (text: string, label: string) => {
+      try {
+        await navigator.clipboard.writeText(text)
+        showToast(`${label} kopyalandı: ${text}`, 'success')
+      } catch {
+        showToast('Panoya kopyalama başarısız oldu.', 'error')
+      }
+    },
+    [showToast]
+  )
 
   const handleToggleStatus = useCallback(
     async (product: Product) => {
@@ -362,53 +387,6 @@ const InventoryManager = React.memo(function InventoryManager({
       }
     },
     [supabase, onOpenActivate, onOptimisticMetricsDelta, onMutated, showToast]
-  )
-
-  const handleCopyRedirectUrl = useCallback(
-    async (product: Product) => {
-      const url = `${siteUrl}/r/${product.product_code}`
-      try {
-        await navigator.clipboard.writeText(url)
-        showToast(`Link kopyalandı: ${url}`, 'success')
-      } catch {
-        showToast('Panoya kopyalama başarısız oldu.', 'error')
-      }
-    },
-    [siteUrl, showToast]
-  )
-
-  const handleCopyNfcUrl = useCallback(
-    async (product: Product) => {
-      const nfcUrl = `${siteUrl}/r/${product.product_code}?s=nfc`
-      try {
-        await navigator.clipboard.writeText(nfcUrl)
-        showToast(`NFC URL kopyalandı: ${nfcUrl}`, 'success')
-      } catch {
-        showToast('Panoya kopyalama başarısız oldu.', 'error')
-      }
-    },
-    [siteUrl, showToast]
-  )
-
-  const handleCopyCustomerPortal = useCallback(
-    async (biz: Business | null) => {
-      setOpenMenuId(null)
-      if (!biz?.access_token) {
-        showToast(
-          'Bu işletmenin müşteri paneli linki henüz oluşturulmamış.',
-          'info'
-        )
-        return
-      }
-      const portalUrl = `${siteUrl}/b/${biz.access_token}`
-      try {
-        await navigator.clipboard.writeText(portalUrl)
-        showToast(`Müşteri paneli linki kopyalandı: ${portalUrl}`, 'success')
-      } catch {
-        showToast('Panel linki kopyalanamadı.', 'error')
-      }
-    },
-    [siteUrl, showToast]
   )
 
   const toggleSelectProduct = useCallback((id: string) => {
@@ -523,142 +501,106 @@ const InventoryManager = React.memo(function InventoryManager({
     Boolean(debouncedSearch) || statusFilter !== 'all' || cardTypeFilter !== 'all'
 
   return (
-    <div className="space-y-3">
-      {/* Unified Single-Row Filter & Search Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-        {/* Left: Segmented Status Tabs */}
-        <div className="inline-flex items-center bg-[#f5f5f7] dark:bg-[#09090b] p-0.5 rounded-xl border border-black/[0.08] dark:border-zinc-800 overflow-x-auto max-w-full">
-          {filterTabs.map((tab) => {
-            const isActive = statusFilter === tab.key
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => onStatusFilterChange(tab.key)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold shadow-2xs'
-                    : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`font-mono text-[10px] px-1.5 py-0.2 rounded ${
+    <div className="space-y-4">
+      {/* Filters & Search Toolbar (Zero Overflow on Mobile) */}
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Status Filter Chips (Horizontal Scrollable on Mobile) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {filterTabs.map((tab) => {
+              const isActive = statusFilter === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => onStatusFilterChange(tab.key)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
                     isActive
-                      ? 'bg-black/15 text-white dark:text-zinc-950'
-                      : 'bg-white dark:bg-[#18181b] text-[#6e6e73] dark:text-zinc-400'
+                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold border-transparent'
+                      : 'bg-black/[0.03] dark:bg-[#09090b] text-[#5c5e66] dark:text-zinc-400 border-black/[0.08] dark:border-white/[0.08] hover:text-[#111114] dark:hover:text-zinc-200'
                   }`}
                 >
-                  {tab.count.toLocaleString('tr-TR')}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Middle + Right: Compact Card Type Selector & Instant Search */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 lg:justify-end">
-          <div className="relative sm:w-48 shrink-0">
-            <Filter className="w-3.5 h-3.5 text-[#6e6e73] dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
-              aria-label="Kart Türü Filtresi"
-              value={cardTypeFilter}
-              onChange={(e) =>
-                onCardTypeFilterChange(e.target.value as 'all' | CardType)
-              }
-              className="w-full appearance-none bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl pl-8 pr-7 py-1.5 text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa] cursor-pointer"
-            >
-              <option value="all">
-                Tüm Türler ({metrics.total_products})
-              </option>
-              {ALL_CARD_TYPES.map((ct) => (
-                <option key={ct} value={ct}>
-                  {CARD_TYPE_META[ct].shortLabel} (
-                  {metrics.card_type_breakdown[ct] ?? 0})
-                </option>
-              ))}
-            </select>
-            {cardTypeFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => onCardTypeFilterChange('all')}
-                title="Tür filtresini temizle"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-[#fafafa] cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums px-1.5 py-0.2 rounded-md ${
+                      isActive
+                        ? 'bg-black/15 text-white dark:text-zinc-950'
+                        : 'bg-white dark:bg-[#18181b] text-[#5c5e66] dark:text-zinc-400'
+                    }`}
+                  >
+                    {tab.count.toLocaleString('tr-TR')}
+                  </span>
+                </button>
+              )
+            })}
           </div>
 
-          <div className="relative flex-1 lg:max-w-xs">
-            <Search className="w-3.5 h-3.5 text-[#6e6e73] dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {/* Search Input */}
+          <div className="relative w-full lg:w-80 shrink-0">
+            <Search className="w-4 h-4 text-[#5c5e66] dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Kod veya işletme ara... (/)"
-              className="w-full bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:outline-none rounded-xl pl-8 pr-8 py-1.5 text-xs text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73] dark:placeholder:text-zinc-500"
+              placeholder="Kod (QR-0001) veya işletme ara... (/)"
+              className="w-full bg-black/[0.03] dark:bg-[#09090b] border border-black/[0.09] dark:border-white/[0.09] focus:border-[#10b981] focus:outline-none rounded-xl pl-9 pr-9 py-2 text-xs sm:text-[13px] text-[#111114] dark:text-[#fafafa] placeholder:text-[#5c5e66] dark:placeholder:text-zinc-500"
             />
             {fetchingPage && !loading && (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#10b981] absolute right-7 top-1/2 -translate-y-1/2" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 absolute right-8 top-1/2 -translate-y-1/2" />
             )}
             {searchInput && (
               <button
                 type="button"
                 onClick={() => setSearchInput('')}
                 aria-label="Aramayı temizle"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-zinc-500 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5c5e66] dark:text-zinc-500 hover:text-[#111114] dark:hover:text-[#fafafa] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </div>
-      </div>
 
-      {/* Skeleton Loading State */}
-      {loading ? (
-        <div className="border border-black/[0.08] dark:border-zinc-800 rounded-xl overflow-hidden">
-          <div className="divide-y divide-black/[0.06] dark:divide-zinc-800">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div
-                key={i}
-                className="px-3 py-2.5 flex items-center justify-between gap-4 animate-pulse"
+        {/* Platform Filter Chips (Horizontal Scrollable Rail) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            type="button"
+            onClick={() => onCardTypeFilterChange('all')}
+            className={`px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+              cardTypeFilter === 'all'
+                ? 'bg-[#111114] dark:bg-[#fafafa] text-white dark:text-[#09090b] border-transparent font-semibold'
+                : 'bg-black/[0.03] dark:bg-[#09090b] text-[#5c5e66] dark:text-zinc-400 border-black/[0.08] dark:border-white/[0.08] hover:text-[#111114] dark:hover:text-zinc-200'
+            }`}
+          >
+            Tüm Platformlar
+          </button>
+
+          {ALL_CARD_TYPES.map((ct) => {
+            const meta = CARD_TYPE_META[ct]
+            const count = metrics.card_type_breakdown[ct] ?? 0
+            const isSelected = cardTypeFilter === ct
+            return (
+              <button
+                key={ct}
+                type="button"
+                onClick={() => onCardTypeFilterChange(isSelected ? 'all' : ct)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  isSelected
+                    ? `${meta.pillActiveClass} font-semibold`
+                    : `${meta.badgeClass} opacity-90 hover:opacity-100`
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-4 h-4 rounded bg-black/[0.08] dark:bg-zinc-800" />
-                  <div className="space-y-1">
-                    <div className="h-3.5 w-16 rounded bg-black/[0.08] dark:bg-zinc-800" />
-                    <div className="h-2.5 w-12 rounded bg-black/[0.06] dark:bg-zinc-800/80" />
-                  </div>
-                </div>
-                <div className="hidden sm:block h-5 w-16 rounded-full bg-black/[0.06] dark:bg-zinc-800" />
-                <div className="hidden md:block h-4 w-44 rounded bg-black/[0.06] dark:bg-zinc-800" />
-                <div className="flex items-center gap-1.5">
-                  <div className="h-7 w-16 rounded-lg bg-black/[0.06] dark:bg-zinc-800" />
-                  <div className="h-7 w-12 rounded-lg bg-black/[0.06] dark:bg-zinc-800" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : products.length === 0 ? (
-        <div className="py-12 text-center space-y-2.5 border border-dashed border-black/[0.12] dark:border-zinc-800 rounded-xl bg-[#f5f5f7]/60 dark:bg-[#09090b]/50">
-          <QrCode className="w-7 h-7 text-[#6e6e73] dark:text-zinc-600 mx-auto" />
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium text-[#1d1d1f] dark:text-zinc-300">
-              {hasActiveFilters
-                ? 'Filtreyle eşleşen kart bulunamadı'
-                : 'Henüz envanterde kart bulunmuyor'}
-            </p>
-            <p className="text-xs text-[#6e6e73] dark:text-zinc-500">
-              {hasActiveFilters
-                ? 'Arama terimini temizleyin veya farklı bir filtre seçin.'
-                : '"Parti Üret" butonuyla ilk QR/NFC partinizi oluşturabilirsiniz.'}
-            </p>
-          </div>
-          {hasActiveFilters ? (
+                <CardTypeIcon cardType={ct} className="w-3 h-3 shrink-0" />
+                <span>{meta.shortLabel}</span>
+                <span className="font-mono text-[10px] tabular-nums opacity-80">
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={() => {
@@ -666,56 +608,110 @@ const InventoryManager = React.memo(function InventoryManager({
                 onStatusFilterChange('all')
                 onCardTypeFilterChange('all')
               }}
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-3.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+              className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-zinc-100 whitespace-nowrap cursor-pointer shrink-0"
             >
-              Filtreleri Sıfırla
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenBatch}
-              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>Yeni Parti Üret</span>
+              <X className="w-3 h-3" />
+              <span>Filtreleri Temizle</span>
             </button>
           )}
         </div>
+      </div>
+
+      {/* Skeleton Loading State */}
+      {loading ? (
+        <div className="border border-black/[0.08] dark:border-white/[0.08] rounded-xl overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="px-4 py-3.5 flex items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-3">
+                <Skeleton className="w-4 h-4 rounded" />
+                <div className="space-y-1.5">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-3 w-14" />
+                </div>
+              </div>
+              <Skeleton className="hidden sm:block h-5 w-20 rounded-full" />
+              <Skeleton className="hidden md:block h-4 w-48" />
+              <Skeleton className="h-8 w-24 rounded-lg" />
+            </div>
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <EmptyState
+          icon={<QrCode className="w-5 h-5" />}
+          title={
+            hasActiveFilters
+              ? 'Filtreyle eşleşen kart bulunamadı'
+              : 'Henüz envanterde kart bulunmuyor'
+          }
+          description={
+            hasActiveFilters
+              ? 'Arama terimini temizleyin veya farklı bir durum/platform filtresi seçin.'
+              : '"Yeni Parti Üret" butonuyla ilk NFC & QR kart partinizi oluşturabilirsiniz.'
+          }
+          action={
+            hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('')
+                  onStatusFilterChange('all')
+                  onCardTypeFilterChange('all')
+                }}
+                className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-[#111114] dark:text-[#fafafa] border border-black/[0.09] dark:border-white/[0.09] font-medium px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+              >
+                Filtreleri Sıfırla
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenBatch}
+                className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Yeni Parti Üret</span>
+              </button>
+            )
+          }
+        />
       ) : (
         <div
-          className={`space-y-3 transition-opacity duration-150 ${
+          className={`space-y-4 transition-opacity duration-150 ${
             fetchingPage ? 'opacity-65' : 'opacity-100'
           }`}
         >
-          {/* Desktop Compact Table View */}
-          <div className="hidden md:block border border-black/[0.08] dark:border-zinc-800 rounded-xl overflow-visible">
+          {/* Desktop Spacious High-Readability Table */}
+          <div className="hidden md:block border border-black/[0.08] dark:border-white/[0.08] rounded-xl overflow-visible">
             <div className="overflow-x-auto lg:overflow-visible">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#f5f5f7] dark:bg-[#09090b] border-b border-black/[0.08] dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-[#6e6e73] dark:text-zinc-400">
-                    <th className="py-2.5 pl-3 pr-2 w-9 rounded-tl-xl">
+                  <tr className="bg-black/[0.025] dark:bg-[#0c0c0f] border-b border-black/[0.07] dark:border-white/[0.07] text-[11px] font-semibold uppercase tracking-wider text-[#5c5e66] dark:text-zinc-400">
+                    <th className="py-3 pl-3.5 pr-2 w-10 rounded-tl-xl">
                       <input
                         type="checkbox"
                         checked={allOnPageSelected}
                         onChange={toggleSelectPage}
                         aria-label="Bu sayfadakilerin tümünü seç"
-                        className="w-3.5 h-3.5 rounded accent-[#10b981] cursor-pointer"
+                        className="w-4 h-4 rounded accent-[#10b981] cursor-pointer"
                       />
                     </th>
-                    <th className="py-2.5 px-2.5">Kod</th>
-                    <th className="py-2.5 px-2.5">Tür</th>
-                    <th className="py-2.5 px-2.5">Durum</th>
-                    <th className="py-2.5 px-2.5">İşletme &amp; Hedef</th>
-                    <th className="py-2.5 px-2.5">Okutma</th>
-                    <th className="py-2.5 pl-2.5 pr-3 text-right rounded-tr-xl">
+                    <th className="py-3 px-3">Kart ID</th>
+                    <th className="py-3 px-3">Platform</th>
+                    <th className="py-3 px-3">Durum</th>
+                    <th className="py-3 px-3">İşletme &amp; Hedef</th>
+                    <th className="py-3 px-3">Okutma</th>
+                    <th className="py-3 pl-3 pr-3.5 text-right rounded-tr-xl">
                       İşlemler
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.06] dark:divide-zinc-800 text-xs">
+                <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.06] text-[13px]">
                   {products.map((product, rowIdx) => {
                     const biz = getProductBusiness(product)
                     const isSelected = selectedIds.has(product.id)
+                    const isInspected = detailProduct?.id === product.id
                     const destPreview = getCardDestinationPreview(product)
                     const scans = scanCountsMap[product.id]
                     const isMenuOpen = openMenuId === product.id
@@ -725,194 +721,250 @@ const InventoryManager = React.memo(function InventoryManager({
                     return (
                       <tr
                         key={product.id}
-                        className={`transition-colors duration-100 ${
-                          isSelected
-                            ? 'bg-emerald-50/70 dark:bg-emerald-500/5'
-                            : 'hover:bg-[#f5f5f7]/80 dark:hover:bg-zinc-900/60'
+                        onClick={() => setDetailProduct(product)}
+                        className={`transition-colors duration-100 cursor-pointer ${
+                          isInspected
+                            ? 'bg-emerald-500/[0.08]'
+                            : isSelected
+                              ? 'bg-emerald-500/[0.05]'
+                              : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.025]'
                         }`}
                       >
-                        <td className="py-2.5 pl-3 pr-2">
+                        <td
+                          className="py-3.5 pl-3.5 pr-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelectProduct(product.id)}
                             aria-label={`${product.display_code} seç`}
-                            className="w-3.5 h-3.5 rounded accent-[#10b981] cursor-pointer"
+                            className="w-4 h-4 rounded accent-[#10b981] cursor-pointer"
                           />
                         </td>
 
-                        {/* Kod: Clickable quick-copy */}
-                        <td className="py-2.5 px-2.5 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyRedirectUrl(product)}
-                            title={`Tıkla & kopyala: ${siteUrl}/r/${product.product_code}`}
-                            className="group text-left cursor-pointer"
-                          >
-                            <div className="flex items-center gap-1 font-mono font-bold text-[13px] text-[#1d1d1f] dark:text-[#fafafa] group-hover:text-[#10b981] transition-colors">
+                        {/* Card ID */}
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                copyWithToast(
+                                  `${siteUrl}/r/${product.product_code}`,
+                                  'Kart linki'
+                                )
+                              }}
+                              title={`Tıkla & kopyala: ${siteUrl}/r/${product.product_code}`}
+                              className="group inline-flex items-center gap-1.5 font-mono font-semibold text-sm text-[#111114] dark:text-[#fafafa] hover:text-emerald-500 transition-colors cursor-pointer"
+                            >
                               <span>{product.display_code}</span>
-                              {product.nfc_type === 'anti_metal' && (
-                                <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 font-semibold">
-                                  AM
-                                </span>
-                              )}
-                              <Copy className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#10b981] transition-opacity" />
-                            </div>
-                            <div className="text-[10px] font-mono text-[#6e6e73] dark:text-zinc-500">
-                              /r/{product.product_code}
-                            </div>
-                          </button>
+                              <Copy className="w-3 h-3 opacity-0 group-hover:opacity-100 text-emerald-500 transition-opacity" />
+                            </button>
+                            {product.nfc_type === 'anti_metal' && (
+                              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-black/[0.06] dark:bg-white/[0.08] text-[#5c5e66] dark:text-zinc-300 font-medium">
+                                AM
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#5c5e66] dark:text-zinc-500 mt-0.5">
+                            /r/{product.product_code}
+                          </div>
                         </td>
 
-                        {/* Tür */}
-                        <td className="py-2.5 px-2.5 whitespace-nowrap">
+                        {/* Platform */}
+                        <td className="py-3.5 px-3 whitespace-nowrap">
                           <CardTypeBadge cardType={product.card_type} short />
                         </td>
 
-                        {/* Durum */}
-                        <td className="py-2.5 px-2.5 whitespace-nowrap">
+                        {/* Status */}
+                        <td className="py-3.5 px-3 whitespace-nowrap">
                           <StatusBadge status={product.status} />
                         </td>
 
-                        {/* İşletme & Hedef */}
-                        <td className="py-2.5 px-2.5 max-w-[230px] lg:max-w-[280px]">
+                        {/* Business & Destination */}
+                        <td className="py-3.5 px-3 max-w-[260px] lg:max-w-[320px]">
                           {biz ? (
-                            <div className="flex items-center gap-1 text-xs font-semibold text-[#1d1d1f] dark:text-zinc-100">
+                            <div className="flex items-center gap-1.5 font-medium text-[#111114] dark:text-zinc-100">
                               <span className="truncate">{biz.business_name}</span>
                               {biz.city && (
-                                <span className="text-[10px] font-normal text-[#6e6e73] dark:text-zinc-500 shrink-0">
+                                <span className="text-[11px] font-normal text-[#5c5e66] dark:text-zinc-500 shrink-0">
                                   · {biz.city}
                                 </span>
                               )}
                             </div>
                           ) : product.status === 'unassigned' ? (
-                            <span className="text-[11px] text-[#6e6e73] dark:text-zinc-500 italic">
-                              Atanmamış stok
+                            <span className="text-xs text-[#5c5e66] dark:text-zinc-500 italic">
+                              Henüz atanmadı
                             </span>
                           ) : (
-                            <span className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">
+                            <span className="text-xs font-medium text-[#5c5e66] dark:text-zinc-400">
                               Bağımsız Kart
                             </span>
                           )}
                           {product.status !== 'unassigned' && (
-                            <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400 truncate font-mono mt-0.5">
+                            <p className="text-xs text-[#5c5e66] dark:text-zinc-400 truncate font-mono mt-0.5">
                               {destPreview}
                             </p>
                           )}
                         </td>
 
-                        {/* Okutma (Compact QR / NFC Badge) */}
-                        <td className="py-2.5 px-2.5 whitespace-nowrap">
+                        {/* Read Count (QR / NFC) */}
+                        <td className="py-3.5 px-3 whitespace-nowrap">
                           {scans && scans.total > 0 ? (
                             <div
-                              title={`Toplam ${scans.total} okutma (QR: ${scans.qr}, NFC: ${scans.nfc})`}
-                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.06] dark:border-zinc-800 font-mono text-[11px] tabular-nums"
+                              title={`Toplam ${scans.total} okutma — QR: ${scans.qr}, NFC: ${scans.nfc}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/[0.03] dark:bg-[#09090b] border border-black/[0.07] dark:border-white/[0.07] font-mono text-xs tabular-nums"
                             >
-                              <span className="inline-flex items-center gap-0.5 text-[#059669] dark:text-emerald-400 font-semibold">
-                                <QrCode className="w-2.5 h-2.5" />
+                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                <QrCode className="w-3 h-3" />
                                 {scans.qr}
                               </span>
                               <span className="text-black/20 dark:text-zinc-700">
                                 /
                               </span>
-                              <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-[#f59e0b] font-semibold">
-                                <Wifi className="w-2.5 h-2.5" />
+                              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                                <Wifi className="w-3 h-3" />
                                 {scans.nfc}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[11px] font-mono text-[#6e6e73]/70 dark:text-zinc-600 tabular-nums">
+                            <span className="text-xs font-mono text-[#5c5e66]/70 dark:text-zinc-600 tabular-nums">
                               0 / 0
                             </span>
                           )}
                         </td>
 
-                        {/* İşlemler */}
-                        <td className="py-2.5 pl-2.5 pr-3 whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1">
+                        {/* Actions: 1 Primary Action + Clean Overflow Menu */}
+                        <td
+                          className="py-3.5 pl-3 pr-3.5 whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center justify-end gap-1.5">
                             {product.status === 'unassigned' ? (
                               <button
                                 type="button"
                                 onClick={() => onOpenActivate(product)}
-                                className="inline-flex items-center gap-1 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-2.5 py-1.5 rounded-lg text-[11px] transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                               >
-                                <Zap className="w-3 h-3" />
+                                <Zap className="w-3.5 h-3.5" />
                                 <span>Aktive Et</span>
                               </button>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => onOpenEdit(product)}
-                                className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 font-medium px-2.5 py-1.5 rounded-lg text-[11px] transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-[#111114] dark:text-zinc-200 border border-black/[0.09] dark:border-white/[0.09] font-medium px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                               >
-                                <Edit3 className="w-3 h-3 text-[#6e6e73] dark:text-zinc-400" />
+                                <Edit3 className="w-3.5 h-3.5 text-[#5c5e66] dark:text-zinc-400" />
                                 <span>Düzenle</span>
                               </button>
                             )}
 
-                            <button
-                              type="button"
-                              onClick={() => onOpenTest(product)}
-                              title="Canlı QR Test Et"
-                              className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2 py-1.5 rounded-lg text-[11px] transition-colors cursor-pointer"
-                            >
-                              <QrCode className="w-3 h-3 text-[#10b981]" />
-                              <span>Test</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleCopyNfcUrl(product)}
-                              title={`NFC Kopyala: ${siteUrl}/r/${product.product_code}?s=nfc`}
-                              className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2 py-1.5 rounded-lg text-[11px] transition-colors cursor-pointer"
-                            >
-                              <Wifi className="w-3 h-3 text-[#f59e0b]" />
-                              <span>NFC</span>
-                            </button>
-
-                            {/* Secondary Actions Overflow Menu (•••) */}
+                            {/* Clean ••• Overflow Menu */}
                             <div className="relative" data-row-menu>
                               <button
                                 type="button"
-                                aria-label="Diğer işlemler"
+                                aria-label="Diğer kart işlemleri"
                                 onClick={() =>
                                   setOpenMenuId(isMenuOpen ? null : product.id)
                                 }
                                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                                   isMenuOpen
-                                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-transparent'
-                                    : 'bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400 border-black/[0.08] dark:border-zinc-800'
+                                    ? 'bg-[#111114] dark:bg-[#fafafa] text-white dark:text-[#09090b] border-transparent'
+                                    : 'bg-white dark:bg-[#18181b] hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-[#5c5e66] dark:text-zinc-400 border-black/[0.09] dark:border-white/[0.09]'
                                 }`}
                               >
-                                <MoreHorizontal className="w-3.5 h-3.5" />
+                                <MoreHorizontal className="w-4 h-4" />
                               </button>
 
                               {isMenuOpen && (
                                 <div
-                                  className={`absolute right-0 z-40 w-48 bg-white dark:bg-[#18181b] border border-black/[0.1] dark:border-zinc-700 rounded-xl shadow-xl py-1 text-left ${
+                                  className={`absolute right-0 z-40 w-52 bg-white dark:bg-[#18181b] border border-black/[0.1] dark:border-white/[0.12] rounded-xl shadow-2xl py-1.5 text-left ${
                                     openUpward
-                                      ? 'bottom-full mb-1'
-                                      : 'top-full mt-1'
+                                      ? 'bottom-full mb-1.5'
+                                      : 'top-full mt-1.5'
                                   }`}
                                 >
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setOpenMenuId(null)
-                                      handleCopyRedirectUrl(product)
+                                      setDetailProduct(product)
                                     }}
-                                    className="w-full px-3 py-2 text-xs text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-xs text-[#111114] dark:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <Copy className="w-3.5 h-3.5 text-[#10b981]" />
-                                    <span>Kart Linkini Kopyala</span>
+                                    <Eye className="w-3.5 h-3.5 text-emerald-500" />
+                                    <span>Kart Detaylarını Gör</span>
                                   </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null)
+                                      onOpenTest(product)
+                                    }}
+                                    className="w-full px-3 py-2 text-xs text-[#111114] dark:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <QrCode className="w-3.5 h-3.5 text-emerald-500" />
+                                    <span>Canlı QR Test Et</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null)
+                                      copyWithToast(
+                                        `${siteUrl}/r/${product.product_code}?s=nfc`,
+                                        'NFC URL'
+                                      )
+                                    }}
+                                    className="w-full px-3 py-2 text-xs text-[#111114] dark:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Wifi className="w-3.5 h-3.5 text-amber-500" />
+                                    <span>NFC URL Kopyala</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null)
+                                      copyWithToast(
+                                        `${siteUrl}/r/${product.product_code}`,
+                                        'Kart linki'
+                                      )
+                                    }}
+                                    className="w-full px-3 py-2 text-xs text-[#111114] dark:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Copy className="w-3.5 h-3.5 text-[#5c5e66] dark:text-zinc-400" />
+                                    <span>Linki Kopyala</span>
+                                  </button>
+
+                                  {biz?.access_token && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null)
+                                        copyWithToast(
+                                          `${siteUrl}/b/${biz.access_token}`,
+                                          'Müşteri paneli linki'
+                                        )
+                                      }}
+                                      className="w-full px-3 py-2 text-xs text-[#111114] dark:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <KeyRound className="w-3.5 h-3.5 text-emerald-500" />
+                                      <span>Müşteri Paneli Linki</span>
+                                    </button>
+                                  )}
+
+                                  <div className="my-1 border-t border-black/[0.06] dark:border-white/[0.07]" />
 
                                   {product.status !== 'unassigned' && (
                                     <button
                                       type="button"
                                       disabled={togglingId === product.id}
                                       onClick={() => handleToggleStatus(product)}
-                                      className={`w-full px-3 py-2 text-xs hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer disabled:opacity-50 ${
+                                      className={`w-full px-3 py-2 text-xs hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer disabled:opacity-50 ${
                                         product.status === 'active'
                                           ? 'text-rose-600 dark:text-rose-400'
                                           : 'text-emerald-600 dark:text-emerald-400'
@@ -921,26 +973,11 @@ const InventoryManager = React.memo(function InventoryManager({
                                       <Power className="w-3.5 h-3.5" />
                                       <span>
                                         {product.status === 'active'
-                                          ? 'Kartı Durdur (Pasif)'
-                                          : 'Kartı Aktifleştir'}
+                                          ? 'Durdur (Pasif)'
+                                          : 'Aktifleştir'}
                                       </span>
                                     </button>
                                   )}
-
-                                  {biz && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleCopyCustomerPortal(biz)
-                                      }
-                                      className="w-full px-3 py-2 text-xs text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
-                                    >
-                                      <KeyRound className="w-3.5 h-3.5 text-[#10b981]" />
-                                      <span>Müşteri Paneli Linki</span>
-                                    </button>
-                                  )}
-
-                                  <div className="my-1 border-t border-black/[0.06] dark:border-zinc-800" />
 
                                   <button
                                     type="button"
@@ -948,9 +985,9 @@ const InventoryManager = React.memo(function InventoryManager({
                                       setOpenMenuId(null)
                                       onOpenPrintSelected([product.id])
                                     }}
-                                    className="w-full px-3 py-2 text-xs text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-xs text-[#111114] dark:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
                                   >
-                                    <Printer className="w-3.5 h-3.5 text-[#10b981]" />
+                                    <Printer className="w-3.5 h-3.5 text-emerald-500" />
                                     <span>PDF İndir (Tekli)</span>
                                   </button>
                                 </div>
@@ -966,25 +1003,25 @@ const InventoryManager = React.memo(function InventoryManager({
             </div>
           </div>
 
-          {/* Mobile Compact Swipe-Friendly Cards */}
-          <div className="md:hidden space-y-2.5">
+          {/* Mobile Touch-Friendly Card List (360px - 767px) */}
+          <div className="md:hidden space-y-3">
             <div className="flex items-center justify-between px-0.5">
               <button
                 type="button"
                 onClick={toggleSelectPage}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6e6e73] dark:text-zinc-400 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5c5e66] dark:text-zinc-400 cursor-pointer"
               >
-                <CheckSquare className="w-3.5 h-3.5 text-[#10b981]" />
+                <CheckSquare className="w-4 h-4 text-emerald-500" />
                 <span>
                   {allOnPageSelected ? 'Seçimi Kaldır' : 'Sayfayı Seç'}
                 </span>
               </button>
-              <span className="text-[11px] font-mono text-[#6e6e73] dark:text-zinc-500">
+              <span className="text-xs font-mono tabular-nums text-[#5c5e66] dark:text-zinc-500">
                 {startItem}–{endItem} / {totalCount}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5">
+            <div className="grid grid-cols-1 gap-3">
               {products.map((product) => {
                 const biz = getProductBusiness(product)
                 const isSelected = selectedIds.has(product.id)
@@ -994,10 +1031,11 @@ const InventoryManager = React.memo(function InventoryManager({
                 return (
                   <div
                     key={product.id}
-                    className={`border rounded-xl p-3 space-y-2.5 transition-colors ${
+                    onClick={() => setDetailProduct(product)}
+                    className={`border rounded-2xl p-3.5 space-y-3 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-emerald-50/60 dark:bg-emerald-500/5 border-[#10b981]'
-                        : 'bg-[#f5f5f7] dark:bg-[#09090b] border-black/[0.08] dark:border-zinc-800'
+                        ? 'bg-emerald-500/[0.06] border-emerald-500/50'
+                        : 'bg-black/[0.02] dark:bg-[#0c0c0f] border-black/[0.08] dark:border-white/[0.08]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1005,126 +1043,103 @@ const InventoryManager = React.memo(function InventoryManager({
                         <input
                           type="checkbox"
                           checked={isSelected}
+                          onClick={(e) => e.stopPropagation()}
                           onChange={() => toggleSelectProduct(product.id)}
                           aria-label={`${product.display_code} seç`}
                           className="w-4 h-4 rounded accent-[#10b981] cursor-pointer shrink-0"
                         />
-                        <button
-                          type="button"
-                          onClick={() => handleCopyRedirectUrl(product)}
-                          className="font-mono font-bold text-sm text-[#1d1d1f] dark:text-[#fafafa] hover:text-[#10b981] cursor-pointer"
-                        >
+                        <span className="font-mono font-bold text-sm text-[#111114] dark:text-[#fafafa]">
                           {product.display_code}
-                        </button>
+                        </span>
                         <CardTypeBadge cardType={product.card_type} short />
                       </div>
                       <StatusBadge status={product.status} />
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 bg-white dark:bg-[#18181b] border border-black/[0.06] dark:border-zinc-800 rounded-lg px-2.5 py-2">
+                    <div className="bg-white dark:bg-[#18181b] border border-black/[0.07] dark:border-white/[0.07] rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         {biz ? (
-                          <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa] truncate">
+                          <p className="text-xs font-semibold text-[#111114] dark:text-[#fafafa] truncate">
                             {biz.business_name}
                             {biz.city && (
-                              <span className="text-[#6e6e73] dark:text-zinc-500 font-normal">
+                              <span className="text-[#5c5e66] dark:text-zinc-500 font-normal">
                                 {' '}
                                 · {biz.city}
                               </span>
                             )}
-                          </div>
+                          </p>
                         ) : (
-                          <div className="text-xs text-[#6e6e73] dark:text-zinc-500 italic">
+                          <p className="text-xs text-[#5c5e66] dark:text-zinc-500 italic">
                             {product.status === 'unassigned'
                               ? `Atanmamış (/r/${product.product_code})`
                               : 'Bağımsız Kart'}
-                          </div>
+                          </p>
                         )}
                         {product.status !== 'unassigned' && (
-                          <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400 font-mono truncate">
+                          <p className="text-[11px] text-[#5c5e66] dark:text-zinc-400 font-mono truncate mt-0.5">
                             {destPreview}
                           </p>
                         )}
                       </div>
 
-                      <div className="shrink-0 font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.06] dark:border-zinc-800 tabular-nums">
-                        <span className="text-[#059669] dark:text-emerald-400">
+                      <div className="shrink-0 font-mono text-[11px] px-2 py-0.5 rounded-lg bg-black/[0.03] dark:bg-[#09090b] border border-black/[0.06] dark:border-white/[0.07] tabular-nums">
+                        <span className="text-emerald-600 dark:text-emerald-400">
                           QR {scans?.qr ?? 0}
                         </span>
                         <span className="mx-1 text-black/20 dark:text-zinc-700">
                           /
                         </span>
-                        <span className="text-amber-600 dark:text-[#f59e0b]">
+                        <span className="text-amber-600 dark:text-amber-400">
                           NFC {scans?.nfc ?? 0}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div
+                      className="flex items-center gap-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {product.status === 'unassigned' ? (
                         <button
                           type="button"
                           onClick={() => onOpenActivate(product)}
-                          className="flex-1 inline-flex items-center justify-center gap-1 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold py-1.5 px-2.5 rounded-lg text-xs cursor-pointer"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold py-2 px-3 rounded-xl text-xs cursor-pointer"
                         >
                           <Zap className="w-3.5 h-3.5" />
                           <span>Aktive Et</span>
                         </button>
                       ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onOpenEdit(product)}
-                            className="flex-1 inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 py-1.5 px-2.5 rounded-lg text-xs cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5 text-[#6e6e73] dark:text-zinc-400" />
-                            <span>Düzenle</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={togglingId === product.id}
-                            onClick={() => handleToggleStatus(product)}
-                            className={`inline-flex items-center justify-center p-1.5 rounded-lg border cursor-pointer disabled:opacity-50 ${
-                              product.status === 'active'
-                                ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/25'
-                                : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25'
-                            }`}
-                            title={
-                              product.status === 'active'
-                                ? 'Durdur'
-                                : 'Aktifleştir'
-                            }
-                          >
-                            <Power className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => onOpenEdit(product)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white dark:bg-[#18181b] text-[#111114] dark:text-zinc-200 border border-black/[0.09] dark:border-white/[0.09] font-medium py-2 px-3 rounded-xl text-xs cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-[#5c5e66] dark:text-zinc-400" />
+                          <span>Düzenle</span>
+                        </button>
                       )}
 
                       <button
                         type="button"
-                        onClick={() => handleCopyNfcUrl(product)}
-                        className="inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 py-1.5 px-2.5 rounded-lg text-xs cursor-pointer"
+                        onClick={() =>
+                          copyWithToast(
+                            `${siteUrl}/r/${product.product_code}?s=nfc`,
+                            'NFC URL'
+                          )
+                        }
+                        className="inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] text-[#111114] dark:text-zinc-300 border border-black/[0.09] dark:border-white/[0.09] py-2 px-3 rounded-xl text-xs cursor-pointer"
                       >
-                        <Wifi className="w-3.5 h-3.5 text-[#f59e0b]" />
+                        <Wifi className="w-3.5 h-3.5 text-amber-500" />
                         <span>NFC</span>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => onOpenTest(product)}
-                        className="inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 py-1.5 px-2.5 rounded-lg text-xs cursor-pointer"
+                        onClick={() => setDetailProduct(product)}
+                        className="inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] text-[#111114] dark:text-zinc-300 border border-black/[0.09] dark:border-white/[0.09] py-2 px-3 rounded-xl text-xs cursor-pointer"
                       >
-                        <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
-                        <span>Test</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenPrintSelected([product.id])}
-                        title="PDF İndir"
-                        className="inline-flex items-center justify-center bg-white dark:bg-[#18181b] text-[#6e6e73] dark:text-zinc-400 border border-black/[0.08] dark:border-zinc-800 p-1.5 rounded-lg cursor-pointer"
-                      >
-                        <Printer className="w-3.5 h-3.5 text-[#10b981]" />
+                        <Eye className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>Detay</span>
                       </button>
                     </div>
                   </div>
@@ -1133,58 +1148,34 @@ const InventoryManager = React.memo(function InventoryManager({
             </div>
           </div>
 
-          {/* Server-Side Pagination Controls */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2 border-t border-black/[0.06] dark:border-zinc-800">
-            <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400 font-mono tabular-nums">
-              {startItem.toLocaleString('tr-TR')}–
-              {endItem.toLocaleString('tr-TR')} /{' '}
-              {totalCount.toLocaleString('tr-TR')} kart (Sayfa {page}/
-              {totalPages})
-            </p>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={page <= 1 || fetchingPage}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Önceki</span>
-              </button>
-
-              <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] tabular-nums">
-                {page} / {totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={page >= totalPages || fetchingPage}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                <span>Sonraki</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+          {/* Server-Side Pagination */}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            startItem={startItem}
+            endItem={endItem}
+            totalCount={totalCount}
+            disabled={fetchingPage}
+            onPageChange={setPage}
+            itemLabel="kart"
+          />
         </div>
       )}
 
       {/* Floating Bulk Action Bar */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl bg-white/95 dark:bg-[#18181b]/95 backdrop-blur-xl border border-black/[0.1] dark:border-zinc-700 rounded-2xl px-4 py-2.5 shadow-2xl flex flex-wrap items-center justify-between gap-2.5">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl bg-white/95 dark:bg-[#18181b]/95 backdrop-blur-xl border border-black/[0.12] dark:border-white/[0.12] rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full bg-[#10b981] text-white dark:text-zinc-950 text-xs font-bold font-mono tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#10b981] text-white dark:text-zinc-950 text-xs font-bold font-mono tabular-nums">
               {selectedIds.size}
             </span>
-            <span className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+            <span className="text-xs font-semibold text-[#111114] dark:text-[#fafafa]">
               Kart Seçili
             </span>
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
-              className="text-xs text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] underline cursor-pointer"
+              className="text-xs text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-[#fafafa] underline cursor-pointer"
             >
               Temizle
             </button>
@@ -1195,7 +1186,7 @@ const InventoryManager = React.memo(function InventoryManager({
               type="button"
               disabled={bulkSubmitting}
               onClick={() => setIsBulkAssignOpen(true)}
-              className="inline-flex items-center gap-1 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>İşletmeye Ata</span>
@@ -1205,7 +1196,7 @@ const InventoryManager = React.memo(function InventoryManager({
               type="button"
               disabled={bulkSubmitting}
               onClick={() => handleBulkStatus('active')}
-              className="inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 disabled:opacity-50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/25 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 disabled:opacity-50 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-medium px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
             >
               <Zap className="w-3.5 h-3.5" />
               <span>Aktifleştir</span>
@@ -1215,7 +1206,7 @@ const InventoryManager = React.memo(function InventoryManager({
               type="button"
               disabled={bulkSubmitting}
               onClick={() => handleBulkStatus('disabled')}
-              className="inline-flex items-center gap-1 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 disabled:opacity-50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/25 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-50 text-rose-700 dark:text-rose-300 border border-rose-500/25 font-medium px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
             >
               <Power className="w-3.5 h-3.5" />
               <span>Pasife Al</span>
@@ -1224,14 +1215,30 @@ const InventoryManager = React.memo(function InventoryManager({
             <button
               type="button"
               onClick={() => onOpenPrintSelected(Array.from(selectedIds))}
-              className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-black/[0.04] dark:bg-[#09090b] hover:bg-black/[0.08] dark:hover:bg-white/[0.08] text-[#111114] dark:text-[#fafafa] border border-black/[0.09] dark:border-white/[0.09] font-medium px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5 text-[#10b981]" />
+              <Printer className="w-3.5 h-3.5 text-emerald-500" />
               <span>PDF İndir</span>
             </button>
           </div>
         </div>
       )}
+
+      {/* Right-Side Card Detail Drawer */}
+      <CardDetailDrawer
+        product={detailProduct}
+        onClose={() => setDetailProduct(null)}
+        supabase={supabase}
+        siteUrl={siteUrl}
+        initialCounts={detailProduct ? scanCountsMap[detailProduct.id] : undefined}
+        togglingStatus={Boolean(detailProduct && togglingId === detailProduct.id)}
+        onActivate={onOpenActivate}
+        onEdit={onOpenEdit}
+        onTest={onOpenTest}
+        onToggleStatus={handleToggleStatus}
+        onPrintSingle={(id) => onOpenPrintSelected([id])}
+        onCopyText={copyWithToast}
+      />
 
       {/* Bulk Assign Modal */}
       <BulkAssignModal

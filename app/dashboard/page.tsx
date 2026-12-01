@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import {
   Business,
@@ -24,14 +25,22 @@ import ToastContainer, {
   ToastType,
 } from '@/components/dashboard/ToastContainer'
 import {
-  LogOut,
-  PlusCircle,
-  Zap,
-  Printer,
-  RefreshCw,
+  LayoutDashboard,
   QrCode,
   Building2,
+  Printer,
+  Zap,
+  PlusCircle,
+  RefreshCw,
+  LogOut,
+  Menu,
+  X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ExternalLink,
 } from 'lucide-react'
+
+type DashboardView = 'overview' | 'products' | 'businesses'
 
 const INITIAL_METRICS: DashboardMetrics = {
   total_products: 0,
@@ -44,6 +53,24 @@ const INITIAL_METRICS: DashboardMetrics = {
   card_type_breakdown: createEmptyCardTypeBreakdown(),
 }
 
+const VIEW_META: Record<
+  DashboardView,
+  { title: string; subtitle: string }
+> = {
+  overview: {
+    title: 'Genel Bakış',
+    subtitle: 'Canlı stok durumu, QR / NFC etkileşim grafiği ve son okutmalar',
+  },
+  products: {
+    title: 'Kart Envanteri',
+    subtitle: 'Tüm NFC & QR kartları filtreleyin, detay çekmecesinden yönetin',
+  },
+  businesses: {
+    title: 'İşletmeler',
+    subtitle: 'Müşteri işletmeleri, tanımlı kartlar ve canlı müşteri paneli bağlantıları',
+  },
+}
+
 export default function DashboardPage() {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
@@ -52,14 +79,18 @@ export default function DashboardPage() {
     process.env.NEXT_PUBLIC_SITE_URL || 'https://nfcpatch.link'
   ).replace(/\/$/, '')
 
-  // Workspace view & filter state
-  const [viewMode, setViewMode] = useState<'products' | 'businesses'>('products')
+  // Navigation & shell state
+  const [activeView, setActiveView] = useState<DashboardView>('overview')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  // Filter & refresh state
   const [statusFilter, setStatusFilter] = useState<'all' | ProductStatus>('all')
   const [cardTypeFilter, setCardTypeFilter] = useState<'all' | CardType>('all')
   const [refreshKey, setRefreshKey] = useState<number>(0)
   const [refreshing, setRefreshing] = useState<boolean>(false)
 
-  // Shared lightweight directory & metrics state
+  // Shared real data state
   const [metrics, setMetrics] = useState<DashboardMetrics>(INITIAL_METRICS)
   const [optimisticDelta, setOptimisticDelta] = useState<
     Partial<DashboardMetrics> | undefined
@@ -67,7 +98,7 @@ export default function DashboardPage() {
   const [businesses, setBusinesses] = useState<Business[]>([])
   const [loadingBusinesses, setLoadingBusinesses] = useState<boolean>(true)
 
-  // Drawers & Modals state
+  // Drawers & Modals
   const [isActivateOpen, setIsActivateOpen] = useState(false)
   const [drawerMode, setDrawerMode] = useState<'activate' | 'edit'>('activate')
   const [activatePreselectedProduct, setActivatePreselectedProduct] =
@@ -79,7 +110,7 @@ export default function DashboardPage() {
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false)
   const [testingProduct, setTestingProduct] = useState<Product | null>(null)
 
-  // Print Export Modal state (lazily loads lightweight print records only when opened)
+  // Print Export Modal state
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
   const [printProducts, setPrintProducts] = useState<Product[]>([])
   const [printSelectedIds, setPrintSelectedIds] = useState<string[]>([])
@@ -102,6 +133,16 @@ export default function DashboardPage() {
     },
     []
   )
+
+  // Close mobile sidebar drawer on Escape
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [mobileNavOpen])
 
   const fetchBusinesses = useCallback(async () => {
     try {
@@ -128,9 +169,52 @@ export default function DashboardPage() {
     }
   }, [supabase])
 
+  // Keep lightweight metrics synced even when user is on Inventory or Businesses view
+  const fetchLightweightMetrics = useCallback(async () => {
+    try {
+      const rpcRes = await supabase.rpc('get_dashboard_metrics')
+      if (!rpcRes.error && rpcRes.data) {
+        const row = (
+          Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data
+        ) as Record<string, unknown> | undefined
+        if (row && typeof row.total_products !== 'undefined') {
+          const breakdown = createEmptyCardTypeBreakdown()
+          const rawMap = row.card_type_breakdown as
+            | Record<string, unknown>
+            | null
+            | undefined
+          if (rawMap && typeof rawMap === 'object') {
+            breakdown.google_review = Number(rawMap.google_review) || 0
+            breakdown.instagram = Number(rawMap.instagram) || 0
+            breakdown.whatsapp = Number(rawMap.whatsapp) || 0
+            breakdown.iban = Number(rawMap.iban) || 0
+            breakdown.sahibinden = Number(rawMap.sahibinden) || 0
+            breakdown.multi_link = Number(rawMap.multi_link) || 0
+          }
+          setMetrics({
+            total_products: Number(row.total_products) || 0,
+            active_products: Number(row.active_products) || 0,
+            unassigned_products: Number(row.unassigned_products) || 0,
+            disabled_products: Number(row.disabled_products) || 0,
+            total_scans: Number(row.total_scans) || 0,
+            qr_scans: Number(row.qr_scans) || 0,
+            nfc_scans: Number(row.nfc_scans) || 0,
+            card_type_breakdown: breakdown,
+          })
+          setOptimisticDelta(undefined)
+        }
+      }
+    } catch {
+      // handled gracefully by StatsOverview when active
+    }
+  }, [supabase])
+
   useEffect(() => {
     fetchBusinesses()
-  }, [fetchBusinesses, refreshKey])
+    if (activeView !== 'overview') {
+      fetchLightweightMetrics()
+    }
+  }, [fetchBusinesses, fetchLightweightMetrics, refreshKey, activeView])
 
   const triggerGlobalRefresh = useCallback(async (withSpinner = false) => {
     if (withSpinner) setRefreshing(true)
@@ -177,9 +261,9 @@ export default function DashboardPage() {
     setRefreshKey((k) => k + 1)
   }, [])
 
-  // Lazily fetch minimal product rows (including card_type) for PrintExportModal
   const openPrintModal = useCallback(
     async (selectedIds: string[] = []) => {
+      setMobileNavOpen(false)
       setPrintSelectedIds(selectedIds)
       setIsPrintModalOpen(true)
       setLoadingPrintProducts(true)
@@ -227,6 +311,7 @@ export default function DashboardPage() {
   )
 
   const handleOpenActivate = useCallback((product?: Product) => {
+    setMobileNavOpen(false)
     setDrawerMode('activate')
     setActivatePreselectedProduct(product ?? null)
     setActivatePreselectedBizId(null)
@@ -247,21 +332,26 @@ export default function DashboardPage() {
     setIsActivateOpen(true)
   }, [])
 
-  const handleSelectStatusFromKpi = useCallback(
+  const handleSelectStatusFromOverview = useCallback(
     (status: 'all' | ProductStatus) => {
-      setViewMode('products')
       setStatusFilter(status)
+      setActiveView('products')
     },
     []
   )
 
   const handleSelectCardTypeFromOverview = useCallback(
     (ct: 'all' | CardType) => {
-      setViewMode('products')
       setCardTypeFilter(ct)
+      setActiveView('products')
     },
     []
   )
+
+  const handleSelectView = useCallback((view: DashboardView) => {
+    setActiveView(view)
+    setMobileNavOpen(false)
+  }, [])
 
   async function handleLogout() {
     await supabase.auth.signOut()
@@ -269,185 +359,508 @@ export default function DashboardPage() {
     router.refresh()
   }
 
+  const effectiveMetrics = useMemo<DashboardMetrics>(() => {
+    if (!optimisticDelta) return metrics
+    return {
+      ...metrics,
+      total_products: Math.max(
+        0,
+        metrics.total_products + (optimisticDelta.total_products ?? 0)
+      ),
+      active_products: Math.max(
+        0,
+        metrics.active_products + (optimisticDelta.active_products ?? 0)
+      ),
+      unassigned_products: Math.max(
+        0,
+        metrics.unassigned_products + (optimisticDelta.unassigned_products ?? 0)
+      ),
+      disabled_products: Math.max(
+        0,
+        metrics.disabled_products + (optimisticDelta.disabled_products ?? 0)
+      ),
+    }
+  }, [metrics, optimisticDelta])
+
+  const navItems: {
+    id: DashboardView
+    label: string
+    icon: typeof LayoutDashboard
+    count?: number
+  }[] = [
+    { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
+    {
+      id: 'products',
+      label: 'Kart Envanteri',
+      icon: QrCode,
+      count: effectiveMetrics.total_products,
+    },
+    {
+      id: 'businesses',
+      label: 'İşletmeler',
+      icon: Building2,
+      count: businesses.length,
+    },
+  ]
+
+  const meta = VIEW_META[activeView]
+
   return (
-    <div className="min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] flex flex-col transition-colors duration-200">
-      {/* Compact Single-Row Sticky Command Header */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#09090b]/92 backdrop-blur-xl border-b border-black/[0.08] dark:border-zinc-800">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-          {/* Left: Brand Logo + Subtle v2 Pill */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo-light.png"
-              alt="NFCPATCH"
-              className="h-7 sm:h-8 w-auto object-contain block dark:hidden"
+    <div className="min-h-screen bg-[#f7f7f9] dark:bg-[#09090b] text-[#111114] dark:text-[#fafafa] flex transition-colors duration-200">
+      {/* Desktop Fixed / Collapsible Left Sidebar */}
+      <aside
+        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-white dark:bg-[#0d0d10] border-r border-black/[0.08] dark:border-white/[0.07] transition-[width] duration-200 z-30 ${
+          sidebarCollapsed ? 'w-[68px]' : 'w-60'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="h-14 px-3.5 border-b border-black/[0.07] dark:border-white/[0.07] flex items-center justify-between gap-2">
+          {!sidebarCollapsed ? (
+            <button
+              type="button"
+              onClick={() => handleSelectView('overview')}
+              className="flex items-center gap-2 min-w-0 cursor-pointer"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-light.png"
+                alt="NFCPATCH"
+                className="h-7 w-auto object-contain block dark:hidden"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt="NFCPATCH"
+                className="h-7 w-auto object-contain hidden dark:block"
+              />
+              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400">
+                v2
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleSelectView('overview')}
+              title="NFCPATCH"
+              className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 flex items-center justify-center font-mono font-bold text-xs mx-auto cursor-pointer"
+            >
+              NP
+            </button>
+          )}
+
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              title="Menüyü Daralt"
+              aria-label="Menüyü Daralt"
+              className="p-1.5 rounded-lg text-[#5c5e66] dark:text-zinc-500 hover:text-[#111114] dark:hover:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 px-2.5 py-3 space-y-1 overflow-y-auto">
+          {!sidebarCollapsed && (
+            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#5c5e66] dark:text-zinc-500">
+              Çalışma Alanı
+            </p>
+          )}
+
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const isActive = activeView === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectView(item.id)}
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-500/20'
+                    : 'text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-zinc-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] border border-transparent'
+                }`}
+              >
+                <span
+                  className={`flex items-center gap-2.5 min-w-0 ${
+                    sidebarCollapsed ? 'mx-auto' : ''
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-emerald-500' : ''
+                    }`}
+                  />
+                  {!sidebarCollapsed && (
+                    <span className="truncate">{item.label}</span>
+                  )}
+                </span>
+                {!sidebarCollapsed && typeof item.count === 'number' && (
+                  <span
+                    className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md ${
+                      isActive
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-black/[0.04] dark:bg-white/[0.05] text-[#5c5e66] dark:text-zinc-400'
+                    }`}
+                  >
+                    {item.count.toLocaleString('tr-TR')}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+
+          <div className="pt-3 mt-3 border-t border-black/[0.06] dark:border-white/[0.06] space-y-1">
+            {!sidebarCollapsed && (
+              <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#5c5e66] dark:text-zinc-500">
+                Üretim &amp; Araçlar
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => openPrintModal([])}
+              title={sidebarCollapsed ? 'Matbaa Baskı' : undefined}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-zinc-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
+            >
+              <Printer
+                className={`w-4 h-4 text-emerald-500 shrink-0 ${
+                  sidebarCollapsed ? 'mx-auto' : ''
+                }`}
+              />
+              {!sidebarCollapsed && <span className="truncate">Matbaa Baskı</span>}
+            </button>
+          </div>
+        </nav>
+
+        {/* Sidebar Footer */}
+        <div className="p-2.5 border-t border-black/[0.07] dark:border-white/[0.07] space-y-1">
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              title="Menüyü Genişlet"
+              aria-label="Menüyü Genişlet"
+              className="w-full flex items-center justify-center p-2 rounded-xl text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-zinc-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          )}
+
+          <Link
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title={sidebarCollapsed ? 'Web Sitesini Gör' : undefined}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-zinc-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors"
+          >
+            <ExternalLink
+              className={`w-3.5 h-3.5 shrink-0 ${
+                sidebarCollapsed ? 'mx-auto' : ''
+              }`}
             />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="NFCPATCH"
-              className="h-7 sm:h-8 w-auto object-contain hidden dark:block"
+            {!sidebarCollapsed && <span className="truncate">Web Sitesi</span>}
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={sidebarCollapsed ? 'Çıkış Yap' : undefined}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[#5c5e66] dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+          >
+            <LogOut
+              className={`w-3.5 h-3.5 shrink-0 ${
+                sidebarCollapsed ? 'mx-auto' : ''
+              }`}
             />
-            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 text-[#059669] dark:text-emerald-400 leading-none">
-              v2
-            </span>
+            {!sidebarCollapsed && <span className="truncate">Çıkış Yap</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar Drawer (<1024px) */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileNavOpen(false)}
+            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-white dark:bg-[#0d0d10] border-r border-black/[0.08] dark:border-white/[0.08] h-full flex flex-col shadow-2xl">
+            <div className="h-14 px-4 border-b border-black/[0.07] dark:border-white/[0.07] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo-light.png"
+                  alt="NFCPATCH"
+                  className="h-7 w-auto object-contain block dark:hidden"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo.png"
+                  alt="NFCPATCH"
+                  className="h-7 w-auto object-contain hidden dark:block"
+                />
+                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-500">
+                  v2
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Menüyü kapat"
+                className="p-1.5 rounded-lg text-[#5c5e66] dark:text-zinc-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#5c5e66] dark:text-zinc-500">
+                Çalışma Alanı
+              </p>
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const isActive = activeView === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectView(item.id)}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-500/20'
+                        : 'text-[#5c5e66] dark:text-zinc-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] border border-transparent'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </span>
+                    {typeof item.count === 'number' && (
+                      <span className="font-mono text-xs tabular-nums px-2 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/[0.06]">
+                        {item.count.toLocaleString('tr-TR')}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+
+              <div className="pt-3 mt-3 border-t border-black/[0.06] dark:border-white/[0.06] space-y-1.5">
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#5c5e66] dark:text-zinc-500">
+                  Hızlı İşlemler
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openPrintModal([])}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#5c5e66] dark:text-zinc-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-emerald-500" />
+                  <span>Matbaa Baskı (PDF)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false)
+                    setIsBatchModalOpen(true)
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#5c5e66] dark:text-zinc-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] cursor-pointer"
+                >
+                  <PlusCircle className="w-4 h-4 text-emerald-500" />
+                  <span>Yeni Parti Üret</span>
+                </button>
+              </div>
+            </nav>
+
+            <div className="p-3 border-t border-black/[0.07] dark:border-white/[0.07] space-y-1">
+              <Link
+                href="/"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#5c5e66] dark:text-zinc-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Web Sitesine Git</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Çıkış Yap</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Shell */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Command Bar */}
+        <header className="sticky top-0 z-20 h-14 bg-white/85 dark:bg-[#09090b]/88 backdrop-blur-xl border-b border-black/[0.07] dark:border-white/[0.07] px-3 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Navigasyon menüsünü aç"
+              className="lg:hidden p-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] border border-black/[0.08] dark:border-white/[0.08] text-[#111114] dark:text-zinc-200 cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-semibold tracking-tight text-[#111114] dark:text-[#fafafa] truncate">
+                {meta.title}
+              </h1>
+              <p className="hidden md:block text-[11px] text-[#5c5e66] dark:text-zinc-500 truncate">
+                {meta.subtitle}
+              </p>
+            </div>
           </div>
 
-          {/* Right: Compact Action Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => handleOpenActivate()}
-              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
               <Zap className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xs:inline sm:inline">Hızlı Aktivasyon</span>
-              <span className="xs:hidden sm:hidden">Aktive Et</span>
+              <span>Hızlı Aktivasyon</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsBatchModalOpen(true)}
-              title="Yeni Parti Üret"
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 bg-white dark:bg-[#111114] hover:bg-black/[0.03] dark:hover:bg-[#18181b] text-[#111114] dark:text-zinc-200 border border-black/[0.09] dark:border-white/[0.09] font-medium px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <PlusCircle className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
-              <span className="hidden md:inline">Parti Üret</span>
+              <PlusCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <span>Yeni Parti Üret</span>
             </button>
 
             <button
               type="button"
               onClick={() => openPrintModal([])}
-              title="Matbaa PDF Çıktısı"
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap"
+              title="Matbaa Baskı (PDF)"
+              className="hidden xl:inline-flex items-center gap-1.5 bg-white dark:bg-[#111114] hover:bg-black/[0.03] dark:hover:bg-[#18181b] text-[#111114] dark:text-zinc-200 border border-black/[0.09] dark:border-white/[0.09] font-medium px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Printer className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
-              <span className="hidden md:inline">Matbaa PDF</span>
+              <Printer className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <span>Matbaa Baskı</span>
             </button>
 
-            <div className="hidden sm:block h-5 w-px bg-black/[0.08] dark:bg-zinc-800 mx-0.5" />
-
-            <ThemeToggle className="rounded-lg !p-1.5" />
+            <ThemeToggle className="rounded-xl w-8 h-8" />
 
             <button
               type="button"
               onClick={() => triggerGlobalRefresh(true)}
               title="Verileri Yenile"
               aria-label="Verileri Yenile"
-              className="p-1.5 rounded-lg bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors cursor-pointer"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#111114] hover:bg-black/[0.03] dark:hover:bg-[#18181b] border border-black/[0.09] dark:border-white/[0.09] text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-zinc-100 transition-colors cursor-pointer"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#10b981]' : ''}`}
+                className={`w-3.5 h-3.5 ${
+                  refreshing ? 'animate-spin text-emerald-500' : ''
+                }`}
               />
             </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Çıkış Yap"
-              aria-label="Çıkış Yap"
-              className="inline-flex items-center gap-1 bg-white dark:bg-[#18181b] hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-200 dark:hover:border-rose-500/30 hover:text-rose-600 dark:hover:text-rose-300 text-[#6e6e73] dark:text-zinc-400 border border-black/[0.08] dark:border-zinc-800 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden lg:inline">Çıkış</span>
-            </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Workspace */}
-      <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-3.5 flex-1 pb-24">
-        {/* 1. Compact KPI Strip + Collapsible Analytics & Live Feed */}
-        <StatsOverview
-          supabase={supabase}
-          refreshKey={refreshKey}
-          optimisticDelta={optimisticDelta}
-          activeCardTypeFilter={cardTypeFilter}
-          onMetricsLoaded={handleMetricsLoaded}
-          onSelectStatus={handleSelectStatusFromKpi}
-          onSelectCardType={handleSelectCardTypeFromOverview}
-        />
-
-        {/* 2. Primary Workspace Card (Envanter | İşletmeler) */}
-        <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 space-y-3.5 shadow-xs dark:shadow-none">
-          {/* Compact Workspace Switcher */}
-          <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] dark:border-zinc-800 pb-3">
-            <div className="inline-flex items-center bg-[#f5f5f7] dark:bg-[#09090b] p-0.5 rounded-xl border border-black/[0.08] dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setViewMode('products')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'products'
-                    ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] shadow-xs dark:shadow-none'
-                    : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
-                }`}
-              >
-                <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
-                <span>Kart Envanteri</span>
-                <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
-                  {metrics.total_products.toLocaleString('tr-TR')}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode('businesses')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'businesses'
-                    ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] shadow-xs dark:shadow-none'
-                    : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5 text-[#10b981]" />
-                <span>İşletmeler</span>
-                <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
-                  {businesses.length.toLocaleString('tr-TR')}
-                </span>
-              </button>
-            </div>
-
-            <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 hidden sm:block">
-              {viewMode === 'products'
-                ? 'Koda tıklayarak yönlendirme linkini kopyalayabilirsiniz'
-                : 'Müşteri paneli (/b/token), WhatsApp raporu ve anlık link düzenleme'}
-            </div>
-          </div>
-
-          {viewMode === 'products' ? (
-            <InventoryManager
+        {/* Controlled-Width Center Workspace */}
+        <main className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 py-5 sm:py-6 flex-1 pb-24">
+          {activeView === 'overview' && (
+            <StatsOverview
               supabase={supabase}
-              siteUrl={siteUrl}
-              metrics={metrics}
-              businesses={businesses}
-              statusFilter={statusFilter}
-              onStatusFilterChange={setStatusFilter}
-              cardTypeFilter={cardTypeFilter}
-              onCardTypeFilterChange={setCardTypeFilter}
               refreshKey={refreshKey}
-              onMutated={() => triggerGlobalRefresh(false)}
-              onOptimisticMetricsDelta={handleOptimisticDelta}
-              onOpenActivate={handleOpenActivate}
-              onOpenEdit={handleOpenEdit}
-              onOpenTest={setTestingProduct}
-              onOpenBatch={() => setIsBatchModalOpen(true)}
-              onOpenPrintSelected={(ids) => openPrintModal(ids)}
-              onBusinessCreated={handleBusinessCreated}
-              showToast={showToast}
-            />
-          ) : (
-            <BusinessesTab
-              supabase={supabase}
-              siteUrl={siteUrl}
+              optimisticDelta={optimisticDelta}
+              activeCardTypeFilter={cardTypeFilter}
               businesses={businesses}
-              loadingBusinesses={loadingBusinesses}
-              refreshKey={refreshKey}
-              onBusinessUpdated={handleBusinessUpdated}
-              onQuickAddCard={handleQuickAddCardForBusiness}
-              showToast={showToast}
+              onMetricsLoaded={handleMetricsLoaded}
+              onSelectStatus={handleSelectStatusFromOverview}
+              onSelectCardType={handleSelectCardTypeFromOverview}
+              onOpenBusinesses={() => handleSelectView('businesses')}
             />
           )}
-        </section>
-      </main>
+
+          {activeView === 'products' && (
+            <div className="space-y-4">
+              {/* Compact Stock Summary Pills above Inventory */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="rounded-xl bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-xs text-[#5c5e66] dark:text-zinc-400">
+                    Toplam Stok
+                  </span>
+                  <span className="font-mono font-semibold text-sm tabular-nums text-[#111114] dark:text-[#fafafa]">
+                    {effectiveMetrics.total_products.toLocaleString('tr-TR')}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-xs text-[#5c5e66] dark:text-zinc-400">
+                    Aktif
+                  </span>
+                  <span className="font-mono font-semibold text-sm tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {effectiveMetrics.active_products.toLocaleString('tr-TR')}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-xs text-[#5c5e66] dark:text-zinc-400">
+                    Boşta
+                  </span>
+                  <span className="font-mono font-semibold text-sm tabular-nums text-amber-600 dark:text-amber-400">
+                    {effectiveMetrics.unassigned_products.toLocaleString('tr-TR')}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-xs text-[#5c5e66] dark:text-zinc-400">
+                    Toplam Okutma
+                  </span>
+                  <span className="font-mono font-semibold text-sm tabular-nums text-[#111114] dark:text-[#fafafa]">
+                    {effectiveMetrics.total_scans.toLocaleString('tr-TR')}
+                  </span>
+                </div>
+              </div>
+
+              <section className="bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5">
+                <InventoryManager
+                  supabase={supabase}
+                  siteUrl={siteUrl}
+                  metrics={effectiveMetrics}
+                  businesses={businesses}
+                  statusFilter={statusFilter}
+                  onStatusFilterChange={setStatusFilter}
+                  cardTypeFilter={cardTypeFilter}
+                  onCardTypeFilterChange={setCardTypeFilter}
+                  refreshKey={refreshKey}
+                  onMutated={() => triggerGlobalRefresh(false)}
+                  onOptimisticMetricsDelta={handleOptimisticDelta}
+                  onOpenActivate={handleOpenActivate}
+                  onOpenEdit={handleOpenEdit}
+                  onOpenTest={setTestingProduct}
+                  onOpenBatch={() => setIsBatchModalOpen(true)}
+                  onOpenPrintSelected={(ids) => openPrintModal(ids)}
+                  onBusinessCreated={handleBusinessCreated}
+                  showToast={showToast}
+                />
+              </section>
+            </div>
+          )}
+
+          {activeView === 'businesses' && (
+            <section className="bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5">
+              <BusinessesTab
+                supabase={supabase}
+                siteUrl={siteUrl}
+                businesses={businesses}
+                loadingBusinesses={loadingBusinesses}
+                refreshKey={refreshKey}
+                onBusinessUpdated={handleBusinessUpdated}
+                onQuickAddCard={handleQuickAddCardForBusiness}
+                showToast={showToast}
+              />
+            </section>
+          )}
+        </main>
+      </div>
 
       {/* Dynamic Smart Activation & Edit Drawer */}
       <ActivateDrawer

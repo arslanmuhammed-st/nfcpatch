@@ -32,7 +32,9 @@ export default function LoginPage() {
           error.message.toLowerCase().includes('invalid login credentials') ||
           error.message.toLowerCase().includes('invalid')
         ) {
-          setErrorMsg('E-posta adresi veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.')
+          setErrorMsg(
+            'E-posta adresi veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.'
+          )
         } else {
           setErrorMsg(`Giriş yapılamadı: ${error.message}`)
         }
@@ -43,61 +45,58 @@ export default function LoginPage() {
       router.push('/dashboard')
       router.refresh()
     } catch {
-      setErrorMsg('Beklenmeyen bir bağlantı hatası oluştu. Lütfen tekrar deneyin.')
+      setErrorMsg(
+        'Beklenmeyen bir bağlantı hatası oluştu. Lütfen tekrar deneyin.'
+      )
       setLoading(false)
     }
   }
 
   return (
-    <main className="relative overflow-hidden min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] flex flex-col items-center justify-center px-4 py-12 transition-colors duration-200">
-      {/* Subtle Radial Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-emerald-500/[0.12] dark:bg-emerald-500/[0.14] blur-[110px]"
-      />
-
-      <div className="relative z-10 w-full max-w-md space-y-6">
+    <main className="min-h-screen bg-[#f7f7f9] dark:bg-[#09090b] text-[#111114] dark:text-[#fafafa] flex flex-col items-center justify-center px-4 py-12 transition-colors duration-200">
+      <div className="w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-[#fafafa] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Ana Sayfa</span>
           </Link>
           <div className="flex items-center gap-2.5">
-            <span className="text-xs text-[#6e6e73] dark:text-zinc-500 font-mono">
+            <span className="text-xs text-[#5c5e66] dark:text-zinc-500 font-mono">
               nfcpatch.link
             </span>
-            <ThemeToggle />
+            <ThemeToggle className="w-8 h-8" />
           </div>
         </div>
 
-        <div className="bg-white/75 dark:bg-[#18181b]/75 backdrop-blur-2xl border border-black/[0.08] dark:border-white/10 ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-6 sm:p-8 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.12)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] space-y-6 transition-all duration-300">
+        <div className="bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 space-y-6">
           <div className="space-y-2 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-light.png"
               alt="NFCPATCH"
-              className="h-9 w-auto object-contain mx-auto block dark:hidden"
+              className="h-8 w-auto object-contain mx-auto block dark:hidden"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo.png"
               alt="NFCPATCH"
-              className="h-9 w-auto object-contain mx-auto hidden dark:block"
+              className="h-8 w-auto object-contain mx-auto hidden dark:block"
             />
-            <h1 className="text-xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] pt-1">
-              NFCPATCH Admin Panel
+            <h1 className="text-lg font-semibold tracking-tight text-[#111114] dark:text-[#fafafa] pt-1">
+              Yönetim Paneli Girişi
             </h1>
-            <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
-              Ürün envanteri ve saha aktivasyonu için yönetici hesabınızla giriş yapın.
+            <p className="text-xs text-[#5c5e66] dark:text-zinc-400 leading-relaxed">
+              Kart envanteri ve işletme yönetimi için yönetici hesabınızla giriş
+              yapın.
             </p>
           </div>
 
           {errorMsg && (
-            <div className="flex items-start gap-2.5 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 px-3.5 py-3 rounded-xl text-xs leading-relaxed">
-              <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 px-3.5 py-3 rounded-xl text-xs leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -106,12 +105,12 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="email"
-                className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300"
+                className="block text-xs font-medium text-[#111114] dark:text-zinc-300"
               >
                 E-posta Adresi
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#6e6e73] dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className="w-4 h-4 text-[#5c5e66] dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="email"
                   type="email"
@@ -120,7 +119,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@nfcpatch.link"
-                  className="w-full bg-[#f5f5f7]/80 dark:bg-[#09090b]/80 border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:ring-4 focus:ring-emerald-500/15 focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73]/60 dark:placeholder:text-zinc-600 transition-all duration-200"
+                  className="w-full bg-black/[0.03] dark:bg-[#09090b] border border-black/[0.09] dark:border-white/[0.09] focus:border-[#10b981] focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#111114] dark:text-[#fafafa] placeholder:text-[#5c5e66]/60 dark:placeholder:text-zinc-600 transition-colors"
                 />
               </div>
             </div>
@@ -128,12 +127,12 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="password"
-                className="block text-xs font-medium text-[#1d1d1f] dark:text-zinc-300"
+                className="block text-xs font-medium text-[#111114] dark:text-zinc-300"
               >
                 Şifre
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#6e6e73] dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-[#5c5e66] dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="password"
                   type="password"
@@ -142,7 +141,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-[#f5f5f7]/80 dark:bg-[#09090b]/80 border border-black/[0.08] dark:border-zinc-800 focus:border-[#10b981] focus:ring-4 focus:ring-emerald-500/15 focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1d1d1f] dark:text-[#fafafa] placeholder:text-[#6e6e73]/60 dark:placeholder:text-zinc-600 transition-all duration-200"
+                  className="w-full bg-black/[0.03] dark:bg-[#09090b] border border-black/[0.09] dark:border-white/[0.09] focus:border-[#10b981] focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#111114] dark:text-[#fafafa] placeholder:text-[#5c5e66]/60 dark:placeholder:text-zinc-600 transition-colors"
                 />
               </div>
             </div>
@@ -150,7 +149,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#10b981] hover:bg-[#059669] disabled:opacity-60 text-white dark:text-zinc-950 font-semibold py-2.5 px-4 rounded-xl text-sm shadow-md shadow-emerald-500/20 hover:shadow-emerald-500/30 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full bg-[#10b981] hover:bg-[#059669] disabled:opacity-60 text-white dark:text-zinc-950 font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>

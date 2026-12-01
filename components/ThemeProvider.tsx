@@ -25,21 +25,21 @@ function applyThemeClass(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('light')
+  const [theme, setThemeState] = useState<Theme>('dark')
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
-      const initial: Theme = saved === 'dark' ? 'dark' : 'light'
+      const initial: Theme = saved === 'light' ? 'light' : 'dark'
       setThemeState(initial)
       applyThemeClass(initial)
     } catch {
-      applyThemeClass('light')
+      applyThemeClass('dark')
     }
 
     const handleStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) {
-        const next: Theme = e.newValue === 'dark' ? 'dark' : 'light'
+        const next: Theme = e.newValue === 'light' ? 'light' : 'dark'
         setThemeState(next)
         applyThemeClass(next)
       }

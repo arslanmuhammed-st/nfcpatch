@@ -5,18 +5,18 @@ import "./globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
 });
 
 export const metadata: Metadata = {
-  title: "NFCPATCH — Çoklu Akıllı NFC & Dinamik QR Yönetim Platformu",
+  title: "NFCPATCH — Akıllı NFC & Dinamik QR Yönetim Platformu",
   description:
-    "Google Yorum, Instagram, WhatsApp, IBAN Hızlı Ödeme, Sahibinden ve Çoklu Link akıllı NFC/QR kart yönetim altyapısı",
+    "Google Yorumlar, Instagram, WhatsApp, IBAN, Sahibinden ve Çoklu Link için 10×10 cm pleksi akıllı NFC + QR çözümleri ve işletme yönetim paneli.",
   icons: {
     icon: "/icon.png?v=2",
     apple: "/icon.png?v=2",
@@ -27,12 +27,14 @@ const themeInitScript = `
 (function() {
   try {
     var t = localStorage.getItem('nfcpatch-theme');
-    if (t === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
+    if (t === 'light') {
       document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
     }
-  } catch (e) {}
+  } catch (e) {
+    document.documentElement.classList.add('dark');
+  }
 })();
 `;
 
@@ -42,12 +44,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr" suppressHydrationWarning>
+    <html lang="tr" className="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#ffffff] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] min-h-screen transition-colors duration-200`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#f7f7f9] dark:bg-[#09090b] text-[#111114] dark:text-[#fafafa] min-h-screen transition-colors duration-200 selection:bg-emerald-500/25`}
       >
         <ThemeProvider>{children}</ThemeProvider>
       </body>

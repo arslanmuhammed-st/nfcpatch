@@ -23,6 +23,9 @@ import {
   LayoutGrid,
   Square,
   StopCircle,
+  ZoomIn,
+  Crosshair,
+  Eye,
 } from 'lucide-react'
 
 interface PrintExportModalProps {
@@ -40,18 +43,230 @@ const BLEED_MM = 2
 const SINGLE_PAGE_MM = TRIM_MM + BLEED_MM * 2 // 100mm x 100mm
 const A3_WIDTH_MM = 297
 const A3_HEIGHT_MM = 420
-const CANVAS_PX = 640
+const CANVAS_PX = 800
 const MICRO_BATCH_SIZE = 10
+const SERIAL_FONT_PT = 6
+const TEMPLATE_CACHE_BUST = 'v2'
 
-// Pre-calibrated defaults matching all 5 templates in public/template/ (relative to 96x96mm trim)
+interface TemplatePrintProfile {
+  /** Normalized (0..1) pure-white mask covering 100% of old QR + dashed border */
+  maskBox: { x: number; y: number; width: number; height: number }
+  /** Normalized (0..1) exact horizontal & vertical center of the QR placeholder box */
+  qrCenter: { cx: number; cy: number }
+  /** Default QR code size as fraction of 100mm full bleed image */
+  defaultQrSize: number
+  /** Fallback outer background RGB (0..255) for bottom-right serial safe zone */
+  fallbackOuterBgRgb: [number, number, number]
+}
+
+/**
+ * Pixel-verified coordinates measured across all 5 templates in public/template/
+ * via sharp image analysis. Every maskBox completely covers the dashed placeholder
+ * square and underlying sample QR while staying strictly within the white gap
+ * between the platform logo above and the NFC hand icon below.
+ */
+const TEMPLATE_PRINT_PROFILES: Record<CardType, TemplatePrintProfile> = {
+  google_review: {
+    maskBox: { x: 0.378, y: 0.39, width: 0.244, height: 0.243 },
+    qrCenter: { cx: 0.5, cy: 0.5115 },
+    defaultQrSize: 0.226,
+    fallbackOuterBgRgb: [232, 232, 232],
+  },
+  instagram: {
+    maskBox: { x: 0.386, y: 0.387, width: 0.253, height: 0.2505 },
+    qrCenter: { cx: 0.5127, cy: 0.5127 },
+    defaultQrSize: 0.226,
+    fallbackOuterBgRgb: [232, 231, 231],
+  },
+  whatsapp: {
+    maskBox: { x: 0.388, y: 0.389, width: 0.252, height: 0.2505 },
+    qrCenter: { cx: 0.5141, cy: 0.5146 },
+    defaultQrSize: 0.226,
+    fallbackOuterBgRgb: [231, 231, 231],
+  },
+  iban: {
+    maskBox: { x: 0.383, y: 0.387, width: 0.25, height: 0.2505 },
+    qrCenter: { cx: 0.5078, cy: 0.5127 },
+    defaultQrSize: 0.226,
+    fallbackOuterBgRgb: [231, 231, 231],
+  },
+  sahibinden: {
+    maskBox: { x: 0.382, y: 0.388, width: 0.2545, height: 0.2505 },
+    qrCenter: { cx: 0.5093, cy: 0.5137 },
+    defaultQrSize: 0.226,
+    fallbackOuterBgRgb: [230, 230, 230],
+  },
+  multi_link: {
+    maskBox: { x: 0.378, y: 0.39, width: 0.244, height: 0.243 },
+    qrCenter: { cx: 0.5, cy: 0.5115 },
+    defaultQrSize: 0.226,
+    fallbackOuterBgRgb: [232, 232, 232],
+  },
+}
+
 const DEFAULT_CALIBRATION = {
-  xOffsetMm: 36.6,
-  yOffsetMm: 38.0,
-  qrBoxSizeMm: 22.8,
+  deltaXMm: 0,
+  deltaYMm: 0,
+  qrSizeMm: 22.6,
 }
 
 type LayoutMode = 'single' | 'a3'
 type ScopeMode = 'all' | 'selected' | 'range'
+type PreviewZoomMode = 'full' | 'qr' | 'serial'
+
+interface EmbeddedTemplateEntry {
+  image: PDFImage
+  outerBgRgb: [number, number, number]
+}
+
+interface PreviewTemplateEntry {
+  img: HTMLImageElement
+  outerBgRgb: [number, number, number]
+}
+
+interface CardPrintGeometry {
+  maskLeftMm: number
+  maskTopMm: number
+  maskWidthMm: number
+  maskHeightMm: number
+  qrLeftMm: number
+  qrTopMm: number
+  qrSizeMm: number
+  qrCenterXMm: number
+  qrCenterYMm: number
+  serialMaskLeftMm: number
+  serialMaskTopMm: number
+  serialMaskWidthMm: number
+  serialMaskHeightMm: number
+  serialRightMm: number
+  serialBaselineFromTopMm: number
+}
+
+function computeCardPrintGeometry(
+  cardType: CardType,
+  imgLeftMm: number,
+  imgTopMm: number,
+  imgSizeMm: number,
+  trimLeftMm: number,
+  trimTopMm: number,
+  deltaXMm: number,
+  deltaYMm: number,
+  qrSizeMm: number
+): CardPrintGeometry {
+  const profile = TEMPLATE_PRINT_PROFILES[cardType]
+  const scale = imgSizeMm / SINGLE_PAGE_MM
+
+  // Base white mask guaranteed to erase 100% of old dashed border & sample QR
+  const baseMaskLeftMm = imgLeftMm + profile.maskBox.x * imgSizeMm
+  const baseMaskTopMm = imgTopMm + profile.maskBox.y * imgSizeMm
+  const baseMaskRightMm = baseMaskLeftMm + profile.maskBox.width * imgSizeMm
+  const baseMaskBottomMm = baseMaskTopMm + profile.maskBox.height * imgSizeMm
+
+  // Dead-center QR placement inside the template's measured QR box
+  const qrCenterXMm =
+    imgLeftMm + profile.qrCenter.cx * imgSizeMm + deltaXMm * scale
+  const qrCenterYMm =
+    imgTopMm + profile.qrCenter.cy * imgSizeMm + deltaYMm * scale
+  const qrDrawSizeMm = qrSizeMm * scale
+  const qrLeftMm = qrCenterXMm - qrDrawSizeMm / 2
+  const qrTopMm = qrCenterYMm - qrDrawSizeMm / 2
+
+  // Union of base placeholder mask + QR bounding quiet margin so old pixels never peek out
+  const quietPadMm = 0.5 * scale
+  const maskLeftMm = Math.min(baseMaskLeftMm, qrLeftMm - quietPadMm)
+  const maskTopMm = Math.min(baseMaskTopMm, qrTopMm - quietPadMm)
+  const maskRightMm = Math.max(
+    baseMaskRightMm,
+    qrLeftMm + qrDrawSizeMm + quietPadMm
+  )
+  const maskBottomMm = Math.max(
+    baseMaskBottomMm,
+    qrTopMm + qrDrawSizeMm + quietPadMm
+  )
+
+  // Bottom-right outer margin mask strictly below the rounded card corner & inside trim/cut line
+  const serialMaskLeftMm = imgLeftMm + 0.855 * imgSizeMm
+  const serialMaskTopMm = imgTopMm + 0.922 * imgSizeMm
+  const serialMaskWidthMm = 0.105 * imgSizeMm
+  const serialMaskHeightMm = 0.036 * imgSizeMm
+
+  // Crisp 6pt serial right-aligned cleanly inside the 4mm bottom-right safe zone
+  const serialRightMm = trimLeftMm + TRIM_MM - 4.0
+  const serialBaselineFromTopMm = trimTopMm + TRIM_MM - 4.2
+
+  return {
+    maskLeftMm,
+    maskTopMm,
+    maskWidthMm: maskRightMm - maskLeftMm,
+    maskHeightMm: maskBottomMm - maskTopMm,
+    qrLeftMm,
+    qrTopMm,
+    qrSizeMm: qrDrawSizeMm,
+    qrCenterXMm,
+    qrCenterYMm,
+    serialMaskLeftMm,
+    serialMaskTopMm,
+    serialMaskWidthMm,
+    serialMaskHeightMm,
+    serialRightMm,
+    serialBaselineFromTopMm,
+  }
+}
+
+function sampleOuterBackgroundRgb(
+  img: HTMLImageElement,
+  fallback: [number, number, number]
+): [number, number, number] {
+  try {
+    const sampleSize = 128
+    const canvas = document.createElement('canvas')
+    canvas.width = sampleSize
+    canvas.height = sampleSize
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return fallback
+
+    ctx.drawImage(img, 0, 0, sampleSize, sampleSize)
+
+    // Sample clean outer gray margin at bottom-right (below rounded card, above pink cut line)
+    const sx = Math.floor(sampleSize * 0.85)
+    const sy = Math.floor(sampleSize * 0.945)
+    const sw = Math.max(2, Math.floor(sampleSize * 0.09))
+    const sh = Math.max(2, Math.floor(sampleSize * 0.025))
+    const data = ctx.getImageData(sx, sy, sw, sh).data
+
+    let rSum = 0
+    let gSum = 0
+    let bSum = 0
+    let count = 0
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i]
+      const g = data[i + 1]
+      const b = data[i + 2]
+      // Exclude pink cut-line pixels or dark text pixels if any
+      if (r - g <= 8 && r >= 200 && g >= 200 && b >= 200) {
+        rSum += r
+        gSum += g
+        bSum += b
+        count += 1
+      }
+    }
+
+    canvas.width = 0
+    canvas.height = 0
+
+    if (count > 0) {
+      return [
+        Math.round(rSum / count),
+        Math.round(gSum / count),
+        Math.round(bSum / count),
+      ]
+    }
+    return fallback
+  } catch {
+    return fallback
+  }
+}
 
 function yieldToMainThread(): Promise<void> {
   return new Promise((resolve) => {
@@ -95,53 +310,59 @@ async function renderQrPngBytes(
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
 }
 
-async function convertBlobToPngBytes(blob: Blob): Promise<Uint8Array> {
+async function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
   const objectUrl = URL.createObjectURL(blob)
   try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image()
       el.crossOrigin = 'anonymous'
       el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error('Görsel dönüştürülemedi.'))
+      el.onerror = () => reject(new Error('Görsel yüklenemedi.'))
       el.src = objectUrl
     })
-
-    const canvas = document.createElement('canvas')
-    canvas.width = img.naturalWidth || 1200
-    canvas.height = img.naturalHeight || 1200
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('Canvas 2D bağlamı oluşturulamadı.')
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-
-    const pngBlob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), 'image/png')
-    )
-    canvas.width = 0
-    canvas.height = 0
-
-    if (pngBlob) {
-      return new Uint8Array(await pngBlob.arrayBuffer())
-    }
-    throw new Error('PNG dönüşümü başarısız oldu.')
   } finally {
     URL.revokeObjectURL(objectUrl)
   }
 }
 
+async function convertImageToPngBytes(img: HTMLImageElement): Promise<Uint8Array> {
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth || 1200
+  canvas.height = img.naturalHeight || 1200
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas 2D bağlamı oluşturulamadı.')
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+
+  const pngBlob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/png')
+  )
+  canvas.width = 0
+  canvas.height = 0
+
+  if (pngBlob) {
+    return new Uint8Array(await pngBlob.arrayBuffer())
+  }
+  throw new Error('PNG dönüşümü başarısız oldu.')
+}
+
 async function embedTemplateForCardType(
   pdfDoc: PDFDocument,
   cardType: CardType,
-  cache: Map<string, PDFImage>
-): Promise<PDFImage> {
+  cache: Map<string, EmbeddedTemplateEntry>
+): Promise<EmbeddedTemplateEntry> {
   const { primary, fallback } = getTemplateForCardType(cardType)
   if (cache.has(primary)) {
     return cache.get(primary)!
   }
 
-  let res = await fetch(primary)
+  let res = await fetch(`${primary}?v=${TEMPLATE_CACHE_BUST}`, {
+    cache: 'no-cache',
+  })
   let usedPath = primary
   if (!res.ok) {
-    res = await fetch(fallback)
+    res = await fetch(`${fallback}?v=${TEMPLATE_CACHE_BUST}`, {
+      cache: 'no-cache',
+    })
     usedPath = fallback
     if (!res.ok) {
       throw new Error(`Kart şablonu (${primary}) yüklenemedi.`)
@@ -165,20 +386,26 @@ async function embedTemplateForCardType(
     header[3] === 0x47
   const isJpg = header[0] === 0xff && header[1] === 0xd8
 
+  const decodedImg = await loadImageFromBlob(blob)
+  const outerBgRgb = sampleOuterBackgroundRgb(
+    decodedImg,
+    TEMPLATE_PRINT_PROFILES[cardType].fallbackOuterBgRgb
+  )
+
   let embedded: PDFImage
   if (isPng) {
     embedded = await pdfDoc.embedPng(bytes)
   } else if (isJpg) {
     embedded = await pdfDoc.embedJpg(bytes)
   } else {
-    // Convert WebP or other browser-supported formats cleanly to PNG for pdf-lib
-    const pngBytes = await convertBlobToPngBytes(blob)
+    const pngBytes = await convertImageToPngBytes(decodedImg)
     embedded = await pdfDoc.embedPng(pngBytes)
   }
 
-  cache.set(usedPath, embedded)
-  cache.set(primary, embedded)
-  return embedded
+  const entry: EmbeddedTemplateEntry = { image: embedded, outerBgRgb }
+  cache.set(usedPath, entry)
+  cache.set(primary, entry)
+  return entry
 }
 
 function drawCropMarks(
@@ -285,16 +512,16 @@ export default function PrintExportModal({
     'all' | 'standard' | 'anti_metal'
   >('all')
 
-  const [xOffsetMm, setXOffsetMm] = useState<number>(
-    DEFAULT_CALIBRATION.xOffsetMm
-  )
-  const [yOffsetMm, setYOffsetMm] = useState<number>(
-    DEFAULT_CALIBRATION.yOffsetMm
-  )
-  const [qrBoxSizeMm, setQrBoxSizeMm] = useState<number>(
-    DEFAULT_CALIBRATION.qrBoxSizeMm
-  )
+  // Fine-tuning deltas relative to each template's pixel-verified exact QR center
+  const [deltaXMm, setDeltaXMm] = useState<number>(DEFAULT_CALIBRATION.deltaXMm)
+  const [deltaYMm, setDeltaYMm] = useState<number>(DEFAULT_CALIBRATION.deltaYMm)
+  const [qrSizeMm, setQrSizeMm] = useState<number>(DEFAULT_CALIBRATION.qrSizeMm)
+
   const [previewIndex, setPreviewIndex] = useState<number>(0)
+  const [previewCardTypeOverride, setPreviewCardTypeOverride] =
+    useState<CardType | null>(null)
+  const [previewZoom, setPreviewZoom] = useState<PreviewZoomMode>('full')
+  const [showGuides, setShowGuides] = useState<boolean>(false)
 
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const [pdfProgress, setPdfProgress] = useState<string | null>(null)
@@ -305,16 +532,17 @@ export default function PrintExportModal({
   } | null>(null)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const templateCacheRef = useRef<Map<string, HTMLImageElement>>(new Map())
+  const templateCacheRef = useRef<Map<string, PreviewTemplateEntry>>(new Map())
   const cancelExportRef = useRef<boolean>(false)
-  const [previewTemplateImg, setPreviewTemplateImg] =
-    useState<HTMLImageElement | null>(null)
+  const [previewTemplateEntry, setPreviewTemplateEntry] =
+    useState<PreviewTemplateEntry | null>(null)
 
   useEffect(() => {
     if (isOpen) {
       setFeedback(null)
       setPdfProgress(null)
       setPdfProgressPct(0)
+      setPreviewCardTypeOverride(null)
       cancelExportRef.current = false
       if (selectedProductIds.length > 0) {
         setScopeMode('selected')
@@ -353,7 +581,10 @@ export default function PrintExportModal({
       if (statusFilter !== 'all' && p.status !== statusFilter) {
         return false
       }
-      if (cardTypeFilter !== 'all' && getSafeCardType(p.card_type) !== cardTypeFilter) {
+      if (
+        cardTypeFilter !== 'all' &&
+        getSafeCardType(p.card_type) !== cardTypeFilter
+      ) {
         return false
       }
       if (nfcTypeFilter !== 'all' && p.nfc_type !== nfcTypeFilter) {
@@ -377,52 +608,83 @@ export default function PrintExportModal({
   }, [filteredProducts.length])
 
   const previewProduct = filteredProducts[previewIndex] || {
-    product_code: startCode || '0001',
-    display_code: `QR-${startCode || '0001'}`,
-    card_type: (cardTypeFilter === 'all' ? 'google_review' : cardTypeFilter) as CardType,
+    product_code: startCode || '0015',
+    display_code: `QR-${startCode || '0015'}`,
+    card_type: (cardTypeFilter === 'all'
+      ? 'google_review'
+      : cardTypeFilter) as CardType,
   }
 
-  const previewCardType = getSafeCardType(previewProduct.card_type)
+  const activePreviewCardType =
+    previewCardTypeOverride || getSafeCardType(previewProduct.card_type)
 
-  // Load matching template artwork for live preview
+  const activePreviewGeometry = useMemo(
+    () =>
+      computeCardPrintGeometry(
+        activePreviewCardType,
+        0,
+        0,
+        SINGLE_PAGE_MM,
+        BLEED_MM,
+        BLEED_MM,
+        deltaXMm,
+        deltaYMm,
+        qrSizeMm
+      ),
+    [activePreviewCardType, deltaXMm, deltaYMm, qrSizeMm]
+  )
+
+  // Load matching template artwork & sample exact outer background RGB for live preview
   useEffect(() => {
     if (!isOpen && !standalone) return
 
     let cancelled = false
-    const { primary, fallback } = getTemplateForCardType(previewCardType)
+    const { primary, fallback } = getTemplateForCardType(activePreviewCardType)
+    const cacheKey = `${activePreviewCardType}:${primary}`
 
-    const cached = templateCacheRef.current.get(primary)
+    const cached = templateCacheRef.current.get(cacheKey)
     if (cached) {
-      setPreviewTemplateImg(cached)
+      setPreviewTemplateEntry(cached)
       return
     }
+
+    const fallbackRgb =
+      TEMPLATE_PRINT_PROFILES[activePreviewCardType].fallbackOuterBgRgb
 
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => {
-      templateCacheRef.current.set(primary, img)
-      if (!cancelled) setPreviewTemplateImg(img)
+      const entry: PreviewTemplateEntry = {
+        img,
+        outerBgRgb: sampleOuterBackgroundRgb(img, fallbackRgb),
+      }
+      templateCacheRef.current.set(cacheKey, entry)
+      if (!cancelled) setPreviewTemplateEntry(entry)
     }
     img.onerror = () => {
       if (primary === fallback) return
       const fbImg = new Image()
       fbImg.crossOrigin = 'anonymous'
       fbImg.onload = () => {
-        templateCacheRef.current.set(primary, fbImg)
-        if (!cancelled) setPreviewTemplateImg(fbImg)
+        const entry: PreviewTemplateEntry = {
+          img: fbImg,
+          outerBgRgb: sampleOuterBackgroundRgb(fbImg, fallbackRgb),
+        }
+        templateCacheRef.current.set(cacheKey, entry)
+        if (!cancelled) setPreviewTemplateEntry(entry)
       }
-      fbImg.src = fallback
+      fbImg.src = `${fallback}?v=${TEMPLATE_CACHE_BUST}`
     }
-    img.src = primary
+    img.src = `${primary}?v=${TEMPLATE_CACHE_BUST}`
 
     return () => {
       cancelled = true
     }
-  }, [isOpen, standalone, previewCardType])
+  }, [isOpen, standalone, activePreviewCardType])
 
-  // Draw live preview on HTML5 Canvas showing 100x100mm bleed + 96x96mm trim + safe zone
+  // Render exact 1:1 press composite onto HTML5 Canvas (matching PDF coordinates & typography)
   useEffect(() => {
-    if ((!isOpen && !standalone) || !previewTemplateImg) return
+    if ((!isOpen && !standalone) || !previewTemplateEntry) return
     const canvas = canvasRef.current
     if (!canvas) return
 
@@ -433,27 +695,20 @@ export default function PrintExportModal({
       if (!ctx) return
 
       const pxPerMm = CANVAS_PX / SINGLE_PAGE_MM
-      ctx.clearRect(0, 0, CANVAS_PX, CANVAS_PX)
+      const geom = activePreviewGeometry
+      const { img, outerBgRgb } = previewTemplateEntry!
+      const [bgR, bgG, bgB] = outerBgRgb
 
-      // 1. Draw matched card template edge-to-edge across 100x100mm bleed box
-      ctx.drawImage(previewTemplateImg!, 0, 0, CANVAS_PX, CANVAS_PX)
-
-      // 2. White cover rectangle over placeholder QR area (inside 96x96mm trim)
-      const boxX = (BLEED_MM + xOffsetMm) * pxPerMm
-      const boxY = (BLEED_MM + yOffsetMm) * pxPerMm
-      const boxSize = qrBoxSizeMm * pxPerMm
-
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(boxX, boxY, boxSize, boxSize)
-
-      // 3. High-res QR code centered inside white box
-      const redirectUrl = `https://nfcpatch.link/r/${previewProduct.product_code}?s=qr`
+      const siteUrl = (
+        process.env.NEXT_PUBLIC_SITE_URL || 'https://nfcpatch.link'
+      ).replace(/\/$/, '')
+      const redirectUrl = `${siteUrl}/r/${previewProduct.product_code}?s=qr`
 
       try {
         const qrDataUrl = await QRCode.toDataURL(redirectUrl, {
           errorCorrectionLevel: 'H',
           margin: 1,
-          width: 600,
+          width: 720,
           color: {
             dark: '#000000',
             light: '#ffffff',
@@ -465,37 +720,143 @@ export default function PrintExportModal({
         const qrImg = new Image()
         qrImg.onload = () => {
           if (cancelled) return
-          ctx.drawImage(qrImg, boxX, boxY, boxSize, boxSize)
 
-          // QR alignment guide
-          ctx.strokeStyle = 'rgba(16, 185, 129, 0.65)'
-          ctx.lineWidth = 1.5
-          ctx.setLineDash([4, 4])
-          ctx.strokeRect(boxX, boxY, boxSize, boxSize)
-          ctx.setLineDash([])
+          ctx.save()
+          ctx.clearRect(0, 0, CANVAS_PX, CANVAS_PX)
 
-          // 96x96mm trim line guide (2mm inset from 100x100mm page)
-          const trimInsetPx = BLEED_MM * pxPerMm
-          const trimSizePx = TRIM_MM * pxPerMm
-          ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)'
-          ctx.lineWidth = 1
-          ctx.setLineDash([6, 4])
-          ctx.strokeRect(trimInsetPx, trimInsetPx, trimSizePx, trimSizePx)
-          ctx.setLineDash([])
+          // Apply crisp camera zoom for QR or Serial corner inspection
+          if (previewZoom === 'qr') {
+            const zoom = 2.6
+            const focusX = geom.qrCenterXMm * pxPerMm
+            const focusY = geom.qrCenterYMm * pxPerMm
+            ctx.translate(CANVAS_PX / 2, CANVAS_PX / 2)
+            ctx.scale(zoom, zoom)
+            ctx.translate(-focusX, -focusY)
+          } else if (previewZoom === 'serial') {
+            const zoom = 3.2
+            const focusX = (BLEED_MM + TRIM_MM - 8.5) * pxPerMm
+            const focusY = (BLEED_MM + TRIM_MM - 6.5) * pxPerMm
+            ctx.translate(CANVAS_PX / 2, CANVAS_PX / 2)
+            ctx.scale(zoom, zoom)
+            ctx.translate(-focusX, -focusY)
+          }
 
-          // 4. Safe-zone serial number (>= 4mm inside trim)
-          const serialX = (BLEED_MM + TRIM_MM - 15) * pxPerMm
-          const serialY = (BLEED_MM + TRIM_MM - 5.5) * pxPerMm
-          const fontSizePx = Math.max(
-            10,
-            Math.round(
-              6 * MM_TO_PT * (CANVAS_PX / (SINGLE_PAGE_MM * MM_TO_PT))
-            )
+          // 1. Draw template artwork across full 100x100mm page
+          ctx.drawImage(img, 0, 0, CANVAS_PX, CANVAS_PX)
+
+          // 2. Pure white (#FFFFFF) masking rectangle covering 100% of old dashed box + old QR
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(
+            geom.maskLeftMm * pxPerMm,
+            geom.maskTopMm * pxPerMm,
+            geom.maskWidthMm * pxPerMm,
+            geom.maskHeightMm * pxPerMm
           )
 
+          // 3. Draw high-contrast QR dead-center inside masked white box
+          ctx.drawImage(
+            qrImg,
+            geom.qrLeftMm * pxPerMm,
+            geom.qrTopMm * pxPerMm,
+            geom.qrSizeMm * pxPerMm,
+            geom.qrSizeMm * pxPerMm
+          )
+
+          // 4. Mask bottom-right outer margin with sampled outer background RGB before serial text
+          ctx.fillStyle = `rgb(${bgR}, ${bgG}, ${bgB})`
+          ctx.fillRect(
+            geom.serialMaskLeftMm * pxPerMm,
+            geom.serialMaskTopMm * pxPerMm,
+            geom.serialMaskWidthMm * pxPerMm,
+            geom.serialMaskHeightMm * pxPerMm
+          )
+
+          // 5. Render single crisp 6pt serial right-aligned inside 4mm bottom-right safe zone
+          const fontSizePx = (SERIAL_FONT_PT / MM_TO_PT) * pxPerMm
           ctx.font = `${fontSizePx}px Helvetica, Arial, sans-serif`
-          ctx.fillStyle = '#27272a'
-          ctx.fillText(previewProduct.display_code, serialX, serialY)
+          ctx.fillStyle = '#262629'
+          ctx.textAlign = 'right'
+          ctx.textBaseline = 'alphabetic'
+          ctx.fillText(
+            previewProduct.display_code,
+            geom.serialRightMm * pxPerMm,
+            geom.serialBaselineFromTopMm * pxPerMm
+          )
+          ctx.textAlign = 'left'
+
+          // 6. Real 0.25pt press crop marks on 96x96mm trim corners
+          const trimInsetPx = BLEED_MM * pxPerMm
+          const trimSizePx = TRIM_MM * pxPerMm
+          const trimRightPx = trimInsetPx + trimSizePx
+          const trimBottomPx = trimInsetPx + trimSizePx
+          const markLenPx = 1.6 * pxPerMm
+          const markGapPx = 0.3 * pxPerMm
+
+          ctx.strokeStyle = '#1a1a1a'
+          ctx.lineWidth = Math.max(0.8, (0.25 / MM_TO_PT) * pxPerMm)
+          ctx.setLineDash([])
+          ctx.beginPath()
+          // Top-left
+          ctx.moveTo(trimInsetPx - markGapPx - markLenPx, trimInsetPx)
+          ctx.lineTo(trimInsetPx - markGapPx, trimInsetPx)
+          ctx.moveTo(trimInsetPx, trimInsetPx - markGapPx - markLenPx)
+          ctx.lineTo(trimInsetPx, trimInsetPx - markGapPx)
+          // Top-right
+          ctx.moveTo(trimRightPx + markGapPx, trimInsetPx)
+          ctx.lineTo(trimRightPx + markGapPx + markLenPx, trimInsetPx)
+          ctx.moveTo(trimRightPx, trimInsetPx - markGapPx - markLenPx)
+          ctx.lineTo(trimRightPx, trimInsetPx - markGapPx)
+          // Bottom-left
+          ctx.moveTo(trimInsetPx - markGapPx - markLenPx, trimBottomPx)
+          ctx.lineTo(trimInsetPx - markGapPx, trimBottomPx)
+          ctx.moveTo(trimInsetPx, trimBottomPx + markGapPx)
+          ctx.lineTo(trimInsetPx, trimBottomPx + markGapPx + markLenPx)
+          // Bottom-right
+          ctx.moveTo(trimRightPx + markGapPx, trimBottomPx)
+          ctx.lineTo(trimRightPx + markGapPx + markLenPx, trimBottomPx)
+          ctx.moveTo(trimRightPx, trimBottomPx + markGapPx)
+          ctx.lineTo(trimRightPx, trimBottomPx + markGapPx + markLenPx)
+          ctx.stroke()
+
+          // 7. Optional Calibration Guides (off by default so user inspects clean PDF truth)
+          if (showGuides) {
+            // Red 96x96mm trim guide
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.7)'
+            ctx.lineWidth = 1.2
+            ctx.setLineDash([6, 4])
+            ctx.strokeRect(trimInsetPx, trimInsetPx, trimSizePx, trimSizePx)
+
+            // Amber 4mm inner safe zone guide
+            const safeInsetPx = (BLEED_MM + 4) * pxPerMm
+            const safeSizePx = (TRIM_MM - 8) * pxPerMm
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)'
+            ctx.lineWidth = 1
+            ctx.setLineDash([4, 4])
+            ctx.strokeRect(safeInsetPx, safeInsetPx, safeSizePx, safeSizePx)
+
+            // Emerald white-mask outline & center crosshair
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)'
+            ctx.lineWidth = 1.2
+            ctx.setLineDash([5, 3])
+            ctx.strokeRect(
+              geom.maskLeftMm * pxPerMm,
+              geom.maskTopMm * pxPerMm,
+              geom.maskWidthMm * pxPerMm,
+              geom.maskHeightMm * pxPerMm
+            )
+
+            const cxPx = geom.qrCenterXMm * pxPerMm
+            const cyPx = geom.qrCenterYMm * pxPerMm
+            ctx.setLineDash([])
+            ctx.beginPath()
+            ctx.moveTo(cxPx - 12, cyPx)
+            ctx.lineTo(cxPx + 12, cyPx)
+            ctx.moveTo(cxPx, cyPx - 12)
+            ctx.lineTo(cxPx, cyPx + 12)
+            ctx.stroke()
+          }
+
+          ctx.restore()
         }
         qrImg.src = qrDataUrl
       } catch {
@@ -511,24 +872,30 @@ export default function PrintExportModal({
   }, [
     isOpen,
     standalone,
-    previewTemplateImg,
-    xOffsetMm,
-    yOffsetMm,
-    qrBoxSizeMm,
+    previewTemplateEntry,
+    activePreviewGeometry,
     previewProduct.product_code,
     previewProduct.display_code,
+    previewZoom,
+    showGuides,
   ])
 
   function handleResetCalibration() {
-    setXOffsetMm(DEFAULT_CALIBRATION.xOffsetMm)
-    setYOffsetMm(DEFAULT_CALIBRATION.yOffsetMm)
-    setQrBoxSizeMm(DEFAULT_CALIBRATION.qrBoxSizeMm)
+    setDeltaXMm(DEFAULT_CALIBRATION.deltaXMm)
+    setDeltaYMm(DEFAULT_CALIBRATION.deltaYMm)
+    setQrSizeMm(DEFAULT_CALIBRATION.qrSizeMm)
   }
 
-  function handlePreset32mm() {
-    setXOffsetMm(32.0)
-    setYOffsetMm(34.0)
-    setQrBoxSizeMm(32.0)
+  function handlePresetCompact() {
+    setDeltaXMm(0)
+    setDeltaYMm(0)
+    setQrSizeMm(21.6)
+  }
+
+  function handlePresetLarge() {
+    setDeltaXMm(0)
+    setDeltaYMm(0)
+    setQrSizeMm(24.0)
   }
 
   function getFileRangeSuffix(): string {
@@ -570,7 +937,7 @@ export default function PrintExportModal({
       const uniqueTypes = Array.from(
         new Set(filteredProducts.map((p) => getSafeCardType(p.card_type)))
       )
-      const embeddedTemplates = new Map<string, PDFImage>()
+      const embeddedTemplates = new Map<string, EmbeddedTemplateEntry>()
       for (const ct of uniqueTypes) {
         setPdfProgress(`${CARD_TYPE_META[ct].label} şablonu yükleniyor...`)
         await embedTemplateForCardType(pdfDoc, ct, embeddedTemplates)
@@ -581,18 +948,14 @@ export default function PrintExportModal({
       ).replace(/\/$/, '')
       const trimSizePt = TRIM_MM * MM_TO_PT
       const bleedPt = BLEED_MM * MM_TO_PT
-      const boxWidthPt = qrBoxSizeMm * MM_TO_PT
-      const boxHeightPt = qrBoxSizeMm * MM_TO_PT
       const totalCards = filteredProducts.length
 
+      // 1200px QR at ~22.6mm = ~1350 DPI (well above 300+ DPI press requirement)
       const qrPixelSize = totalCards > 250 ? 900 : 1200
       let processedCards = 0
 
       if (layoutMode === 'single') {
         const pageSizePt = SINGLE_PAGE_MM * MM_TO_PT
-        const boxXPt = (BLEED_MM + xOffsetMm) * MM_TO_PT
-        const boxYPt =
-          pageSizePt - (BLEED_MM + yOffsetMm + qrBoxSizeMm) * MM_TO_PT
 
         for (
           let batchStart = 0;
@@ -612,29 +975,46 @@ export default function PrintExportModal({
 
             const prod = filteredProducts[i]
             const prodCardType = getSafeCardType(prod.card_type)
-            const tplImage = await embedTemplateForCardType(
+            const tplEntry = await embedTemplateForCardType(
               pdfDoc,
               prodCardType,
               embeddedTemplates
             )
 
+            const geom = computeCardPrintGeometry(
+              prodCardType,
+              0,
+              0,
+              SINGLE_PAGE_MM,
+              BLEED_MM,
+              BLEED_MM,
+              deltaXMm,
+              deltaYMm,
+              qrSizeMm
+            )
+
             const page = pdfDoc.addPage([pageSizePt, pageSizePt])
 
-            page.drawImage(tplImage, {
+            // 1. Template artwork across full 100x100mm bleed page
+            page.drawImage(tplEntry.image, {
               x: 0,
               y: 0,
               width: pageSizePt,
               height: pageSizePt,
             })
 
+            // 2. Solid pure-white (#FFFFFF) mask covering entire old QR & dashed border
             page.drawRectangle({
-              x: boxXPt,
-              y: boxYPt,
-              width: boxWidthPt,
-              height: boxHeightPt,
+              x: geom.maskLeftMm * MM_TO_PT,
+              y:
+                (SINGLE_PAGE_MM - geom.maskTopMm - geom.maskHeightMm) *
+                MM_TO_PT,
+              width: geom.maskWidthMm * MM_TO_PT,
+              height: geom.maskHeightMm * MM_TO_PT,
               color: rgb(1, 1, 1),
             })
 
+            // 3. Dead-center high-contrast QR (300+ DPI, errorCorrectionLevel: 'H', margin: 1)
             const targetUrl = `${siteUrl}/r/${prod.product_code}?s=qr`
             const qrBytes = await renderQrPngBytes(
               offscreenCanvas,
@@ -644,20 +1024,40 @@ export default function PrintExportModal({
             const embeddedQr = await pdfDoc.embedPng(qrBytes)
 
             page.drawImage(embeddedQr, {
-              x: boxXPt,
-              y: boxYPt,
-              width: boxWidthPt,
-              height: boxHeightPt,
+              x: geom.qrLeftMm * MM_TO_PT,
+              y: (SINGLE_PAGE_MM - geom.qrTopMm - geom.qrSizeMm) * MM_TO_PT,
+              width: geom.qrSizeMm * MM_TO_PT,
+              height: geom.qrSizeMm * MM_TO_PT,
             })
 
+            // 4. Mask bottom-right outer background before drawing dynamic serial
+            const [bgR, bgG, bgB] = tplEntry.outerBgRgb
+            page.drawRectangle({
+              x: geom.serialMaskLeftMm * MM_TO_PT,
+              y:
+                (SINGLE_PAGE_MM -
+                  geom.serialMaskTopMm -
+                  geom.serialMaskHeightMm) *
+                MM_TO_PT,
+              width: geom.serialMaskWidthMm * MM_TO_PT,
+              height: geom.serialMaskHeightMm * MM_TO_PT,
+              color: rgb(bgR / 255, bgG / 255, bgB / 255),
+            })
+
+            // 5. Crisp 6pt dynamic serial right-aligned in 4mm bottom-right safe zone
+            const serialWidthPt = helveticaFont.widthOfTextAtSize(
+              prod.display_code,
+              SERIAL_FONT_PT
+            )
             page.drawText(prod.display_code, {
-              x: (BLEED_MM + TRIM_MM - 15) * MM_TO_PT,
-              y: (BLEED_MM + 5) * MM_TO_PT,
-              size: 6,
+              x: geom.serialRightMm * MM_TO_PT - serialWidthPt,
+              y: (SINGLE_PAGE_MM - geom.serialBaselineFromTopMm) * MM_TO_PT,
+              size: SERIAL_FONT_PT,
               font: helveticaFont,
               color: rgb(0.15, 0.15, 0.16),
             })
 
+            // 6. Press crop marks at 96x96mm trim corners
             drawCropMarks(
               page,
               bleedPt,
@@ -695,7 +1095,7 @@ export default function PrintExportModal({
         const marginYMm =
           (A3_HEIGHT_MM - (rows * TRIM_MM + (rows - 1) * gapYMm)) / 2
         const cellBleedMm = 1
-        const cellBleedPt = cellBleedMm * MM_TO_PT
+        const cellImgSizeMm = TRIM_MM + cellBleedMm * 2
 
         const totalPages = Math.ceil(totalCards / perPage)
 
@@ -728,7 +1128,7 @@ export default function PrintExportModal({
 
             const prod = chunk[slot]
             const prodCardType = getSafeCardType(prod.card_type)
-            const tplImage = await embedTemplateForCardType(
+            const tplEntry = await embedTemplateForCardType(
               pdfDoc,
               prodCardType,
               embeddedTemplates
@@ -741,28 +1141,40 @@ export default function PrintExportModal({
             const trimTopFromTopMm = marginYMm + row * (TRIM_MM + gapYMm)
             const trimBottomMm = A3_HEIGHT_MM - trimTopFromTopMm - TRIM_MM
 
-            const trimLeftPt = trimLeftMm * MM_TO_PT
-            const trimBottomPt = trimBottomMm * MM_TO_PT
+            const imgLeftMm = trimLeftMm - cellBleedMm
+            const imgTopFromTopMm = trimTopFromTopMm - cellBleedMm
 
-            page.drawImage(tplImage, {
-              x: trimLeftPt - cellBleedPt,
-              y: trimBottomPt - cellBleedPt,
-              width: trimSizePt + cellBleedPt * 2,
-              height: trimSizePt + cellBleedPt * 2,
+            const geom = computeCardPrintGeometry(
+              prodCardType,
+              imgLeftMm,
+              imgTopFromTopMm,
+              cellImgSizeMm,
+              trimLeftMm,
+              trimTopFromTopMm,
+              deltaXMm,
+              deltaYMm,
+              qrSizeMm
+            )
+
+            // 1. Template artwork mapped cleanly to the cell bleed box
+            page.drawImage(tplEntry.image, {
+              x: imgLeftMm * MM_TO_PT,
+              y: (A3_HEIGHT_MM - imgTopFromTopMm - cellImgSizeMm) * MM_TO_PT,
+              width: cellImgSizeMm * MM_TO_PT,
+              height: cellImgSizeMm * MM_TO_PT,
             })
 
-            const boxXPt = (trimLeftMm + xOffsetMm) * MM_TO_PT
-            const boxYPt =
-              pageH - (trimTopFromTopMm + yOffsetMm + qrBoxSizeMm) * MM_TO_PT
-
+            // 2. Solid pure-white (#FFFFFF) mask covering old QR & dashed border
             page.drawRectangle({
-              x: boxXPt,
-              y: boxYPt,
-              width: boxWidthPt,
-              height: boxHeightPt,
+              x: geom.maskLeftMm * MM_TO_PT,
+              y:
+                (A3_HEIGHT_MM - geom.maskTopMm - geom.maskHeightMm) * MM_TO_PT,
+              width: geom.maskWidthMm * MM_TO_PT,
+              height: geom.maskHeightMm * MM_TO_PT,
               color: rgb(1, 1, 1),
             })
 
+            // 3. Dead-center high-contrast QR
             const targetUrl = `${siteUrl}/r/${prod.product_code}?s=qr`
             const qrBytes = await renderQrPngBytes(
               offscreenCanvas,
@@ -772,24 +1184,44 @@ export default function PrintExportModal({
             const embeddedQr = await pdfDoc.embedPng(qrBytes)
 
             page.drawImage(embeddedQr, {
-              x: boxXPt,
-              y: boxYPt,
-              width: boxWidthPt,
-              height: boxHeightPt,
+              x: geom.qrLeftMm * MM_TO_PT,
+              y: (A3_HEIGHT_MM - geom.qrTopMm - geom.qrSizeMm) * MM_TO_PT,
+              width: geom.qrSizeMm * MM_TO_PT,
+              height: geom.qrSizeMm * MM_TO_PT,
             })
 
+            // 4. Mask bottom-right outer background before drawing dynamic serial
+            const [bgR, bgG, bgB] = tplEntry.outerBgRgb
+            page.drawRectangle({
+              x: geom.serialMaskLeftMm * MM_TO_PT,
+              y:
+                (A3_HEIGHT_MM -
+                  geom.serialMaskTopMm -
+                  geom.serialMaskHeightMm) *
+                MM_TO_PT,
+              width: geom.serialMaskWidthMm * MM_TO_PT,
+              height: geom.serialMaskHeightMm * MM_TO_PT,
+              color: rgb(bgR / 255, bgG / 255, bgB / 255),
+            })
+
+            // 5. Crisp 6pt dynamic serial right-aligned inside 4mm bottom-right safe zone
+            const serialWidthPt = helveticaFont.widthOfTextAtSize(
+              prod.display_code,
+              SERIAL_FONT_PT
+            )
             page.drawText(prod.display_code, {
-              x: (trimLeftMm + TRIM_MM - 15) * MM_TO_PT,
-              y: (trimBottomMm + 5) * MM_TO_PT,
-              size: 6,
+              x: geom.serialRightMm * MM_TO_PT - serialWidthPt,
+              y: (A3_HEIGHT_MM - geom.serialBaselineFromTopMm) * MM_TO_PT,
+              size: SERIAL_FONT_PT,
               font: helveticaFont,
               color: rgb(0.15, 0.15, 0.16),
             })
 
+            // 6. Crop marks on each card's 96x96mm trim corners
             drawCropMarks(
               page,
-              trimLeftPt,
-              trimBottomPt,
+              trimLeftMm * MM_TO_PT,
+              trimBottomMm * MM_TO_PT,
               trimSizePt,
               trimSizePt,
               1.4 * MM_TO_PT,
@@ -911,7 +1343,7 @@ export default function PrintExportModal({
   if (!isOpen && !standalone) return null
 
   const content = (
-    <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-5xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+    <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl w-full max-w-6xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
       {/* Header */}
       <div className="px-6 py-4 border-b border-black/[0.08] dark:border-zinc-800 flex items-center justify-between bg-[#f5f5f7]/80 dark:bg-zinc-900/50">
         <div className="flex items-center gap-3">
@@ -923,7 +1355,7 @@ export default function PrintExportModal({
               Çoklu Şablon Matbaa Baskı Motoru (PDF &amp; CSV)
             </h2>
             <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
-              Kart türüne göre otomatik şablon eşleştirme • 96×96 mm trim + 2 mm bleed • 10&apos;lu akış
+              Şablona özel kalibre QR maskeleme • Temiz 6pt seri no • 96×96 mm trim + 2 mm bleed
             </p>
           </div>
         </div>
@@ -948,7 +1380,7 @@ export default function PrintExportModal({
         </div>
       ) : (
         <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Layout Mode, Range Selector & Calibration */}
+          {/* Left Column: Layout Mode, Range Selector & Fine-Tune Calibration */}
           <div className="lg:col-span-6 space-y-4">
             {/* 1. PDF Layout Mode */}
             <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-2.5">
@@ -1090,9 +1522,11 @@ export default function PrintExportModal({
                     <select
                       disabled={generatingPdf}
                       value={cardTypeFilter}
-                      onChange={(e) =>
-                        setCardTypeFilter(e.target.value as 'all' | CardType)
-                      }
+                      onChange={(e) => {
+                        const val = e.target.value as 'all' | CardType
+                        setCardTypeFilter(val)
+                        setPreviewCardTypeOverride(null)
+                      }}
                       className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-[#1d1d1f] dark:text-[#fafafa] focus:border-[#10b981] focus:outline-none"
                     >
                       <option value="all">Tüm Türler</option>
@@ -1150,13 +1584,13 @@ export default function PrintExportModal({
               )}
             </div>
 
-            {/* 3. Alignment Calibration Controls */}
+            {/* 3. Per-Template Auto-Centered Fine-Tune Calibration */}
             <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3.5">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <Sliders className="w-4 h-4 text-[#10b981]" />
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-zinc-300">
-                    3. QR Kalibrasyonu (96×96 mm)
+                    3. QR İnce Kalibrasyon
                   </h3>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -1167,15 +1601,23 @@ export default function PrintExportModal({
                     className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>Tam Hiza (22.8mm)</span>
+                    <span>Tam Merkez (22.6mm)</span>
                   </button>
                   <button
                     type="button"
                     disabled={generatingPdf}
-                    onClick={handlePreset32mm}
-                    className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    onClick={handlePresetCompact}
+                    className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2 py-1 rounded-lg transition-colors cursor-pointer"
                   >
-                    <span>32mm × 32mm</span>
+                    <span>21.6mm</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={generatingPdf}
+                    onClick={handlePresetLarge}
+                    className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <span>24.0mm</span>
                   </button>
                 </div>
               </div>
@@ -1184,20 +1626,22 @@ export default function PrintExportModal({
                 <div>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-[#6e6e73] dark:text-zinc-400">
-                      Yatay Konum — X Offset
+                      Yatay İnce Ayar (ΔX)
                     </span>
                     <span className="font-mono text-[#10b981] font-medium">
-                      {xOffsetMm.toFixed(1)} mm ({(xOffsetMm * MM_TO_PT).toFixed(1)} pt)
+                      {deltaXMm >= 0 ? '+' : ''}
+                      {deltaXMm.toFixed(1)} mm (Merkez:{' '}
+                      {activePreviewGeometry.qrCenterXMm.toFixed(1)} mm)
                     </span>
                   </div>
                   <input
                     type="range"
                     disabled={generatingPdf}
-                    min={15}
-                    max={55}
+                    min={-4}
+                    max={4}
                     step={0.1}
-                    value={xOffsetMm}
-                    onChange={(e) => setXOffsetMm(parseFloat(e.target.value))}
+                    value={deltaXMm}
+                    onChange={(e) => setDeltaXMm(parseFloat(e.target.value))}
                     className="w-full accent-[#10b981] cursor-pointer"
                   />
                 </div>
@@ -1205,20 +1649,22 @@ export default function PrintExportModal({
                 <div>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-[#6e6e73] dark:text-zinc-400">
-                      Dikey Konum — Y Offset (Üstten)
+                      Dikey İnce Ayar (ΔY)
                     </span>
                     <span className="font-mono text-[#10b981] font-medium">
-                      {yOffsetMm.toFixed(1)} mm ({(yOffsetMm * MM_TO_PT).toFixed(1)} pt)
+                      {deltaYMm >= 0 ? '+' : ''}
+                      {deltaYMm.toFixed(1)} mm (Merkez:{' '}
+                      {activePreviewGeometry.qrCenterYMm.toFixed(1)} mm)
                     </span>
                   </div>
                   <input
                     type="range"
                     disabled={generatingPdf}
-                    min={15}
-                    max={55}
+                    min={-4}
+                    max={4}
                     step={0.1}
-                    value={yOffsetMm}
-                    onChange={(e) => setYOffsetMm(parseFloat(e.target.value))}
+                    value={deltaYMm}
+                    onChange={(e) => setDeltaYMm(parseFloat(e.target.value))}
                     className="w-full accent-[#10b981] cursor-pointer"
                   />
                 </div>
@@ -1226,27 +1672,27 @@ export default function PrintExportModal({
                 <div>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-[#6e6e73] dark:text-zinc-400">
-                      QR &amp; Beyaz Kutu Boyutu
+                      QR Kod Boyutu (Beyaz Maske İçi)
                     </span>
                     <span className="font-mono text-[#10b981] font-medium">
-                      {qrBoxSizeMm.toFixed(1)} mm × {qrBoxSizeMm.toFixed(1)} mm
+                      {qrSizeMm.toFixed(1)} mm × {qrSizeMm.toFixed(1)} mm
                     </span>
                   </div>
                   <input
                     type="range"
                     disabled={generatingPdf}
-                    min={16}
-                    max={45}
+                    min={18}
+                    max={25.5}
                     step={0.1}
-                    value={qrBoxSizeMm}
-                    onChange={(e) => setQrBoxSizeMm(parseFloat(e.target.value))}
+                    value={qrSizeMm}
+                    onChange={(e) => setQrSizeMm(parseFloat(e.target.value))}
                     className="w-full accent-[#10b981] cursor-pointer"
                   />
                 </div>
               </div>
 
               <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 leading-relaxed bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg p-2.5">
-                Her kart kendi <code className="font-mono">card_type</code> tasarımını otomatik eşleştirir. 0.25pt kesim çizgileri ve 6pt seri numarası ({previewProduct.display_code}) 4 mm iç güvenli alanda basılır.
+                Her şablon kendi ölçülmüş QR kutusu merkezine otomatik hizalanır. Tam beyaz (<code className="font-mono">#FFFFFF</code>) maske eski QR ve kesikli çizgiyi sıfır taşmayla kapatır; sağ-alt zemin örneklenerek tek <code className="font-mono">6pt</code> seri numarası ({previewProduct.display_code}) 4 mm güvenli alana basılır.
               </div>
             </div>
 
@@ -1268,7 +1714,9 @@ export default function PrintExportModal({
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-[#6e6e73] dark:text-zinc-400">
-                  <span>Her {MICRO_BATCH_SIZE} kartta bellek optimize ediliyor</span>
+                  <span>
+                    Her {MICRO_BATCH_SIZE} kartta bellek optimize ediliyor
+                  </span>
                   <button
                     type="button"
                     onClick={handleCancelExport}
@@ -1315,7 +1763,10 @@ export default function PrintExportModal({
                   <>
                     <FileDown className="w-4 h-4" />
                     <span>
-                      {layoutMode === 'a3' ? 'A3 Montaj PDF' : 'Tekli Matbaa PDF'} ({filteredProducts.length})
+                      {layoutMode === 'a3'
+                        ? 'A3 Montaj PDF'
+                        : 'Tekli Matbaa PDF'}{' '}
+                      ({filteredProducts.length})
                     </span>
                   </>
                 )}
@@ -1333,59 +1784,163 @@ export default function PrintExportModal({
             </div>
           </div>
 
-          {/* Right Column: Live HTML5 Canvas Preview */}
-          <div className="lg:col-span-6 flex flex-col items-center justify-between bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3">
-            <div className="w-full flex items-center justify-between gap-2 text-xs flex-wrap">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-[#1d1d1f] dark:text-zinc-300">
-                  Önizleme ({previewProduct.display_code})
-                </span>
-                <CardTypeBadge cardType={previewCardType} short />
-              </div>
-              {filteredProducts.length > 1 && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={previewIndex <= 0}
-                    onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}
-                    className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
-                  >
-                    ‹ Önceki
-                  </button>
-                  <span className="text-[#6e6e73] dark:text-zinc-500 font-mono">
-                    {previewIndex + 1}/{filteredProducts.length}
+          {/* Right Column: Live Visual Calibration Preview (Baskı Kalibrasyon Önizlemesi) */}
+          <div className="lg:col-span-6 flex flex-col justify-between bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3">
+            {/* Preview Title & Product Stepper */}
+            <div className="w-full space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-[#10b981]" />
+                  <span className="font-bold text-[#1d1d1f] dark:text-[#fafafa]">
+                    Baskı Kalibrasyon Önizlemesi
                   </span>
-                  <button
-                    type="button"
-                    disabled={previewIndex >= filteredProducts.length - 1}
-                    onClick={() =>
-                      setPreviewIndex((i) =>
-                        Math.min(filteredProducts.length - 1, i + 1)
-                      )
-                    }
-                    className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
-                  >
-                    Sonraki ›
-                  </button>
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-200">
+                    {previewProduct.display_code}
+                  </span>
+                  <CardTypeBadge cardType={activePreviewCardType} short />
                 </div>
-              )}
+
+                {filteredProducts.length > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={previewIndex <= 0}
+                      onClick={() => {
+                        setPreviewCardTypeOverride(null)
+                        setPreviewIndex((i) => Math.max(0, i - 1))
+                      }}
+                      className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
+                    >
+                      ‹ Önceki
+                    </button>
+                    <span className="text-[#6e6e73] dark:text-zinc-500 font-mono text-[11px]">
+                      {previewIndex + 1}/{filteredProducts.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={previewIndex >= filteredProducts.length - 1}
+                      onClick={() => {
+                        setPreviewCardTypeOverride(null)
+                        setPreviewIndex((i) =>
+                          Math.min(filteredProducts.length - 1, i + 1)
+                        )
+                      }}
+                      className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
+                    >
+                      Sonraki ›
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* All-Template Quick Verification Tabs */}
+              <div className="flex flex-wrap items-center gap-1 bg-white dark:bg-[#18181b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
+                {ALL_CARD_TYPES.map((ct) => {
+                  const isActive = activePreviewCardType === ct
+                  return (
+                    <button
+                      key={ct}
+                      type="button"
+                      onClick={() => setPreviewCardTypeOverride(ct)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                          : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] hover:bg-black/[0.04] dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {CARD_TYPE_META[ct].shortLabel}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Zoom & Calibration Guide Toolbar */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="inline-flex items-center gap-1 bg-white dark:bg-[#18181b] p-1 rounded-lg border border-black/[0.08] dark:border-zinc-800">
+                  <ZoomIn className="w-3.5 h-3.5 text-[#6e6e73] dark:text-zinc-400 ml-1.5 mr-0.5" />
+                  {(
+                    [
+                      { id: 'full', label: 'Tam Kart (1×)' },
+                      { id: 'qr', label: 'QR Merkez (2.6×)' },
+                      { id: 'serial', label: 'Seri No (3.2×)' },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setPreviewZoom(mode.id)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                        previewZoom === mode.id
+                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                          : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowGuides((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                    showGuides
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-white dark:bg-[#18181b] border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+                  }`}
+                >
+                  <Crosshair className="w-3.5 h-3.5" />
+                  <span>{showGuides ? 'Kılavuzlar Açık' : 'Kılavuzları Göster'}</span>
+                </button>
+              </div>
             </div>
 
-            <div className="relative w-full max-w-[380px] aspect-square rounded-xl overflow-hidden border border-black/[0.08] dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner flex items-center justify-center">
+            {/* Live Composite Canvas */}
+            <div className="relative w-full max-w-[400px] mx-auto aspect-square rounded-xl overflow-hidden border border-black/[0.1] dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner flex items-center justify-center">
               <canvas
                 ref={canvasRef}
                 width={CANVAS_PX}
                 height={CANVAS_PX}
                 className="w-full h-full object-contain"
               />
+              {!previewTemplateEntry && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-zinc-950/80">
+                  <Loader2 className="w-5 h-5 animate-spin text-[#10b981]" />
+                </div>
+              )}
             </div>
 
-            <div className="w-full bg-white dark:bg-[#18181b] border border-emerald-200 dark:border-emerald-500/25 rounded-xl p-3 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-[#6e6e73] dark:text-zinc-400 font-medium">
-                  Şablon: {getTemplateForCardType(previewCardType).primary}
+            {/* Verification Spec Footer */}
+            <div className="w-full bg-white dark:bg-[#18181b] border border-emerald-200 dark:border-emerald-500/25 rounded-xl p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px] flex-wrap">
+                <span className="text-[#6e6e73] dark:text-zinc-400 font-medium truncate">
+                  Şablon: {getTemplateForCardType(activePreviewCardType).primary}
                 </span>
-                <span className="text-[#10b981] font-semibold">300+ DPI</span>
+                <span className="text-[#10b981] font-semibold shrink-0">
+                  300+ DPI • EC: H • 6pt Seri
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-[11px] font-mono bg-[#f5f5f7] dark:bg-[#09090b] rounded-lg px-2.5 py-1.5 border border-black/[0.06] dark:border-zinc-800/80">
+                <div>
+                  <span className="text-[#6e6e73] dark:text-zinc-500">Merkez: </span>
+                  <span className="text-[#1d1d1f] dark:text-zinc-200">
+                    {activePreviewGeometry.qrCenterXMm.toFixed(1)},
+                    {activePreviewGeometry.qrCenterYMm.toFixed(1)}mm
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#6e6e73] dark:text-zinc-500">Maske: </span>
+                  <span className="text-[#1d1d1f] dark:text-zinc-200">
+                    {activePreviewGeometry.maskWidthMm.toFixed(1)}×
+                    {activePreviewGeometry.maskHeightMm.toFixed(1)}mm
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#6e6e73] dark:text-zinc-500">QR: </span>
+                  <span className="text-[#10b981] font-semibold">
+                    {activePreviewGeometry.qrSizeMm.toFixed(1)}mm
+                  </span>
+                </div>
               </div>
               <div className="font-mono text-xs text-[#059669] dark:text-emerald-300 break-all">
                 https://nfcpatch.link/r/{previewProduct.product_code}?s=qr

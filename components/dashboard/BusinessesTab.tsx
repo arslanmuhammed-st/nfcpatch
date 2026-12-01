@@ -2,8 +2,15 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Business, BusinessDirectoryStat } from '@/types/database'
-import { normalizeUrl } from './shared'
+import {
+  ALL_CARD_TYPES,
+  Business,
+  BusinessDirectoryStat,
+  CardTypeBreakdown,
+  createEmptyCardTypeBreakdown,
+} from '@/types/database'
+import { CARD_TYPE_META, generateHexToken, getSafeCardType } from '@/utils/cards'
+import { CardTypeIcon, normalizeUrl } from './shared'
 import { ToastType } from './ToastContainer'
 import {
   Building2,
@@ -18,10 +25,14 @@ import {
   Loader2,
   CreditCard,
   BarChart3,
+  KeyRound,
+  RefreshCw,
+  Copy,
 } from 'lucide-react'
 
 interface BusinessesTabProps {
   supabase: SupabaseClient
+  siteUrl: string
   businesses: Business[]
   loadingBusinesses: boolean
   refreshKey: number
@@ -30,8 +41,20 @@ interface BusinessesTabProps {
   showToast: (message: string, type?: ToastType) => void
 }
 
+function parseCardTypeCounts(raw: unknown): CardTypeBreakdown {
+  const counts = createEmptyCardTypeBreakdown()
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>
+    for (const ct of ALL_CARD_TYPES) {
+      counts[ct] = Number(obj[ct]) || 0
+    }
+  }
+  return counts
+}
+
 const BusinessesTab = React.memo(function BusinessesTab({
   supabase,
+  siteUrl,
   businesses,
   loadingBusinesses,
   refreshKey,
@@ -51,6 +74,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
   const [draftName, setDraftName] = useState('')
   const [draftCity, setDraftCity] = useState('')
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [rotatingTokenId, setRotatingTokenId] = useState<string | null>(null)
 
   const loadBusinessStats = useCallback(async () => {
     setLoadingStats(true)
@@ -59,6 +83,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
       const rpcRes = await supabase.rpc('get_business_directory_stats')
       if (!rpcRes.error && Array.isArray(rpcRes.data)) {
         const next: Record<string, BusinessDirectoryStat> = {}
+        let hasTypeCounts = false
         for (const row of rpcRes.data as {
           business_id: string
           card_count: number | string
@@ -66,7 +91,11 @@ const BusinessesTab = React.memo(function BusinessesTab({
           total_scans: number | string
           qr_scans: number | string
           nfc_scans: number | string
+          card_type_counts?: unknown
         }[]) {
+          if (typeof row.card_type_counts !== 'undefined') {
+            hasTypeCounts = true
+          }
           next[row.business_id] = {
             business_id: row.business_id,
             card_count: Number(row.card_count) || 0,
@@ -74,17 +103,36 @@ const BusinessesTab = React.memo(function BusinessesTab({
             total_scans: Number(row.total_scans) || 0,
             qr_scans: Number(row.qr_scans) || 0,
             nfc_scans: Number(row.nfc_scans) || 0,
+            card_type_counts: parseCardTypeCounts(row.card_type_counts),
           }
         }
+
+        // If running against v1 RPC without card_type_counts, enrich from products
+        if (!hasTypeCounts) {
+          const { data: prods } = await supabase
+            .from('products')
+            .select('business_id, card_type')
+            .not('business_id', 'is', null)
+            .limit(5000)
+
+          if (prods) {
+            for (const p of prods as { business_id: string | null; card_type?: string }[]) {
+              if (!p.business_id || !next[p.business_id]) continue
+              const ct = getSafeCardType(p.card_type)
+              next[p.business_id].card_type_counts[ct] += 1
+            }
+          }
+        }
+
         setStatsMap(next)
         return
       }
 
-      // 2. Fallback if migration SQL hasn't been executed yet: minimal column fetch
+      // 2. Fallback if migration SQL hasn't been executed yet
       const [prodsRes, scansRes] = await Promise.all([
         supabase
           .from('products')
-          .select('id, business_id, status')
+          .select('id, business_id, status, card_type')
           .not('business_id', 'is', null)
           .limit(5000),
         supabase
@@ -101,6 +149,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
           id: string
           business_id: string | null
           status: string
+          card_type?: string
         }[]) {
           if (!p.business_id) continue
           prodToBiz.set(p.id, p.business_id)
@@ -112,12 +161,15 @@ const BusinessesTab = React.memo(function BusinessesTab({
               total_scans: 0,
               qr_scans: 0,
               nfc_scans: 0,
+              card_type_counts: createEmptyCardTypeBreakdown(),
             }
           }
           next[p.business_id].card_count += 1
           if (p.status === 'active') {
             next[p.business_id].active_card_count += 1
           }
+          const ct = getSafeCardType(p.card_type)
+          next[p.business_id].card_type_counts[ct] += 1
         }
       }
 
@@ -151,7 +203,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
       (b) =>
         b.business_name.toLowerCase().includes(q) ||
         (b.city || '').toLowerCase().includes(q) ||
-        b.google_review_url.toLowerCase().includes(q)
+        (b.google_review_url || '').toLowerCase().includes(q)
     )
   }, [businesses, searchInput])
 
@@ -159,7 +211,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
     setEditingId(biz.id)
     setDraftName(biz.business_name)
     setDraftCity(biz.city || 'İzmir')
-    setDraftUrl(biz.google_review_url)
+    setDraftUrl(biz.google_review_url || '')
   }
 
   function cancelInlineEdit() {
@@ -172,12 +224,12 @@ const BusinessesTab = React.memo(function BusinessesTab({
   async function saveInlineEdit(biz: Business) {
     const cleanName = draftName.trim()
     const cleanUrl = draftUrl.trim()
-    if (!cleanName || !cleanUrl) {
-      showToast('İşletme adı ve Google Yorum linki zorunludur.', 'error')
+    if (!cleanName) {
+      showToast('İşletme adı zorunludur.', 'error')
       return
     }
 
-    const normalized = normalizeUrl(cleanUrl)
+    const normalized = cleanUrl ? normalizeUrl(cleanUrl) : ''
     const nextCity = draftCity.trim() || 'İzmir'
 
     const updatedRecord: Business = {
@@ -187,7 +239,6 @@ const BusinessesTab = React.memo(function BusinessesTab({
       city: nextCity,
     }
 
-    // Optimistic update
     setSavingId(biz.id)
     onBusinessUpdated(updatedRecord)
     setEditingId(null)
@@ -203,18 +254,76 @@ const BusinessesTab = React.memo(function BusinessesTab({
         .eq('id', biz.id)
 
       if (error) {
-        // Rollback
         onBusinessUpdated(biz)
         showToast(`Güncelleme başarısız: ${error.message}`, 'error')
         return
       }
 
+      // Also sync linked google_review products that follow the business link
+      if (normalized) {
+        await supabase
+          .from('products')
+          .update({ target_url: normalized })
+          .eq('business_id', biz.id)
+          .eq('card_type', 'google_review')
+      }
+
       showToast(
-        `${cleanName} güncellendi — bağlı tüm kartlar anında yeni linke yönleniyor.`,
+        `${cleanName} güncellendi — bağlı Google Yorum kartları anında yeni linke yönleniyor.`,
         'success'
       )
     } finally {
       setSavingId(null)
+    }
+  }
+
+  async function handleCopyPortalLink(biz: Business) {
+    if (!biz.access_token) {
+      showToast(
+        'Bu işletmenin erişim tokenı bulunamadı. "Yeni Token Üret" ile oluşturabilirsiniz.',
+        'info'
+      )
+      return
+    }
+    const portalUrl = `${siteUrl}/b/${biz.access_token}`
+    try {
+      await navigator.clipboard.writeText(portalUrl)
+      showToast(`Müşteri paneli linki kopyalandı: ${portalUrl}`, 'success')
+    } catch {
+      showToast('Panel linki kopyalanamadı.', 'error')
+    }
+  }
+
+  async function handleRegenerateToken(biz: Business) {
+    const newToken = generateHexToken(8)
+    setRotatingTokenId(biz.id)
+
+    try {
+      const { error } = await supabase
+        .from('businesses')
+        .update({ access_token: newToken })
+        .eq('id', biz.id)
+
+      if (error) {
+        showToast(`Token yenilenemedi: ${error.message}`, 'error')
+        return
+      }
+
+      const updated: Business = { ...biz, access_token: newToken }
+      onBusinessUpdated(updated)
+
+      const portalUrl = `${siteUrl}/b/${newToken}`
+      try {
+        await navigator.clipboard.writeText(portalUrl)
+        showToast(
+          `${biz.business_name} için yeni token üretildi ve panel linki kopyalandı.`,
+          'success'
+        )
+      } catch {
+        showToast(`${biz.business_name} için yeni token üretildi.`, 'success')
+      }
+    } finally {
+      setRotatingTokenId(null)
     }
   }
 
@@ -225,18 +334,33 @@ const BusinessesTab = React.memo(function BusinessesTab({
       total_scans: 0,
       qr_scans: 0,
       nfc_scans: 0,
+      card_type_counts: createEmptyCardTypeBreakdown(),
     }
 
-    const text = [
+    const typeSummary = ALL_CARD_TYPES.filter(
+      (ct) => (stat.card_type_counts[ct] || 0) > 0
+    )
+      .map((ct) => `${CARD_TYPE_META[ct].shortLabel}: ${stat.card_type_counts[ct]}`)
+      .join(' · ')
+
+    const lines = [
       `*NFCPATCH Performans Raporu — ${biz.business_name}*`,
       `📍 Şehir: ${biz.city || 'İzmir'}`,
-      `💳 Kart Sayısı: ${stat.active_card_count} Aktif / ${stat.card_count} Toplam`,
+      `💳 Kart Sayısı: ${stat.active_card_count} Aktif / ${stat.card_count} Toplam${
+        typeSummary ? ` (${typeSummary})` : ''
+      }`,
       `📊 Toplam Okutma: ${stat.total_scans} (QR: ${stat.qr_scans} | NFC: ${stat.nfc_scans})`,
-      `🔗 Hedef Link: ${biz.google_review_url}`,
-    ].join('\n')
+    ]
+
+    if (biz.google_review_url) {
+      lines.push(`🔗 Google Yorum Linki: ${biz.google_review_url}`)
+    }
+    if (biz.access_token) {
+      lines.push(`📱 Canlı Müşteri Paneliniz: ${siteUrl}/b/${biz.access_token}`)
+    }
 
     try {
-      await navigator.clipboard.writeText(text)
+      await navigator.clipboard.writeText(lines.join('\n'))
       showToast(`${biz.business_name} WhatsApp raporu kopyalandı.`, 'success')
     } catch {
       showToast('Rapor kopyalanamadı.', 'error')
@@ -251,7 +375,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
           <span className="font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
             {filteredBusinesses.length}
           </span>{' '}
-          işletme listeleniyor — bir işletmenin linkini değiştirdiğinizde bağlı tüm kartlar anında güncellenir.
+          işletme listeleniyor — kart türleri, canlı okutma ve müşteri paneli erişimleri tek ekranda.
         </div>
 
         <div className="relative w-full sm:w-80">
@@ -281,7 +405,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 h-52 animate-pulse"
+              className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 h-60 animate-pulse"
             />
           ))}
         </div>
@@ -303,6 +427,11 @@ const BusinessesTab = React.memo(function BusinessesTab({
             const stat = statsMap[biz.id]
             const isEditing = editingId === biz.id
             const isSaving = savingId === biz.id
+            const isRotating = rotatingTokenId === biz.id
+
+            const activeTypeEntries = ALL_CARD_TYPES.filter(
+              (ct) => (stat?.card_type_counts?.[ct] ?? 0) > 0
+            )
 
             return (
               <div
@@ -364,10 +493,30 @@ const BusinessesTab = React.memo(function BusinessesTab({
                     )}
                   </div>
 
+                  {/* Assigned Cards Grouped by Card Type */}
+                  {!isEditing && activeTypeEntries.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {activeTypeEntries.map((ct) => {
+                        const meta = CARD_TYPE_META[ct]
+                        const count = stat?.card_type_counts?.[ct] ?? 0
+                        return (
+                          <span
+                            key={ct}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
+                          >
+                            <CardTypeIcon cardType={ct} className="w-3 h-3" />
+                            <span>{meta.shortLabel}:</span>
+                            <span className="font-mono">{count}</span>
+                          </span>
+                        )
+                      })}
+                    </div>
+                  )}
+
                   {/* Inline Google Review URL Box */}
                   <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3 space-y-2">
                     <div className="flex items-center justify-between text-[11px] text-[#6e6e73] dark:text-zinc-400">
-                      <span className="font-medium">Hedef Google Yorum Linki</span>
+                      <span className="font-medium">Varsayılan Google Yorum Linki</span>
                       <span className="font-mono">
                         QR: {stat?.qr_scans ?? 0} • NFC: {stat?.nfc_scans ?? 0}
                       </span>
@@ -414,7 +563,7 @@ const BusinessesTab = React.memo(function BusinessesTab({
                           </button>
                         </div>
                       </div>
-                    ) : (
+                    ) : biz.google_review_url ? (
                       <div className="flex items-start justify-between gap-2">
                         <a
                           href={biz.google_review_url}
@@ -434,8 +583,59 @@ const BusinessesTab = React.memo(function BusinessesTab({
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </div>
+                    ) : (
+                      <p className="text-xs text-[#6e6e73] dark:text-zinc-500 italic">
+                        Google Yorum linki tanımlanmadı
+                      </p>
                     )}
                   </div>
+
+                  {/* Customer Portal Access Token Box */}
+                  {!isEditing && (
+                    <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-medium text-[#6e6e73] dark:text-zinc-400 inline-flex items-center gap-1">
+                          <KeyRound className="w-3 h-3 text-[#10b981]" />
+                          <span>Müşteri Paneli (/b/token)</span>
+                        </span>
+                        {biz.access_token && (
+                          <a
+                            href={`/b/${biz.access_token}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-mono text-[11px] text-[#10b981] hover:underline"
+                          >
+                            <span>Önizle</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPortalLink(biz)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-200 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3 text-[#10b981]" />
+                          <span>Müşteri Paneli Linkini Kopyala</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isRotating}
+                          onClick={() => handleRegenerateToken(biz)}
+                          title="Mevcut müşteri paneli tokenını yenile"
+                          className="inline-flex items-center justify-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-amber-50 dark:hover:bg-amber-500/10 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-200 dark:hover:border-amber-500/25 text-[#6e6e73] dark:text-zinc-400 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${isRotating ? 'animate-spin' : ''}`}
+                          />
+                          <span>Yeni Token Üret</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Action Row */}

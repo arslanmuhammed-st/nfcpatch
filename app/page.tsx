@@ -13,17 +13,78 @@ import {
   BarChart3,
   MapPin,
   ArrowUpRight,
+  Landmark,
+  ShoppingBag,
+  Sparkles,
 } from 'lucide-react'
+import { InstagramIcon } from '@/components/icons/InstagramIcon'
 import ThemeToggle from '@/components/ThemeToggle'
 import HeroCoasterShowcase from '@/components/HeroCoasterShowcase'
 
 const WHATSAPP_BASE_URL =
-  'https://wa.me/905070982901?text=Merhaba%2C%20NFCPATCH%20Google%20Yorum%20kartlar%C4%B1%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.'
+  'https://wa.me/905070982901?text=Merhaba%2C%20NFCPATCH%20ak%C4%B1ll%C4%B1%20NFC%20%26%20QR%20kartlar%C4%B1%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.'
 
 function getPackageWhatsAppUrl(packageName: string) {
   const text = `Merhaba, NFCPATCH "${packageName}" paketi için fiyat teklifi ve bilgi almak istiyorum.`
   return `https://wa.me/905070982901?text=${encodeURIComponent(text)}`
 }
+
+const CARD_SOLUTIONS = [
+  {
+    title: 'Google Yorum',
+    subtitle: 'Doğrudan 5 yıldız ekranı',
+    description:
+      'Müşterileriniz arama yapmadan tek dokunuşla Google İşletme Profili yorum ekranına ulaşır.',
+    icon: Star,
+    badgeClass:
+      'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200/80 dark:border-blue-500/25',
+  },
+  {
+    title: 'Instagram',
+    subtitle: 'Anında takipçi kazanımı',
+    description:
+      'Masadaki veya kasadaki müşterilerinizi doğrudan Instagram profilinize yönlendirin.',
+    icon: InstagramIcon as unknown as typeof Star,
+    badgeClass:
+      'bg-pink-50 dark:bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-200/80 dark:border-pink-500/25',
+  },
+  {
+    title: 'WhatsApp',
+    subtitle: 'Hazır mesajlı hızlı sohbet',
+    description:
+      'Numara kaydetmeden tek dokunuşla işletmenizin WhatsApp hattına hazır mesajla ulaşım.',
+    icon: MessageCircle,
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-500/25',
+  },
+  {
+    title: 'IBAN Hızlı Ödeme',
+    subtitle: 'Tek tıkla hatasız kopyalama',
+    description:
+      'Banka adı, alıcı ünvanı ve 4’lü gruplanmış TR IBAN ekranı ile saniyeler içinde kopyalama.',
+    icon: Landmark,
+    badgeClass:
+      'bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-200/80 dark:border-teal-500/25',
+  },
+  {
+    title: 'Sahibinden Mağaza',
+    subtitle: 'Galeri & emlak ilan vitrini',
+    description:
+      'Oto galeri, emlak ofisi ve mağazalar için doğrudan Sahibinden ilan sayfanızı açar.',
+    icon: ShoppingBag,
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-300/80 dark:border-amber-500/25',
+  },
+  {
+    title: 'Çoklu Link Kartı',
+    subtitle: 'Hepsi tek mobil ekranda',
+    description:
+      'Google Yorum, Instagram, WhatsApp, Sahibinden ve kopyalanabilir IBAN tek şık sayfada.',
+    icon: Sparkles,
+    badgeClass:
+      'bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-200/80 dark:border-violet-500/25',
+  },
+]
 
 const STEPS = [
   {
@@ -35,17 +96,17 @@ const STEPS = [
   },
   {
     number: '02.',
-    title: 'Direkt 5 Yıldız Ekranı',
+    title: 'Anında Aksiyon Ekranı',
     description:
-      'Uygulama indirmeden, arama yapmadan doğrudan işletmenizin Google Değerlendirme ve 5 yıldız bırakma ekranı açılır.',
+      'Kart türüne göre uygulama indirmeden doğrudan Google Yorum, Instagram, WhatsApp, Sahibinden veya tek tıkla kopyalanabilir IBAN kartı açılır.',
     icon: Star,
     isStarStep: true,
   },
   {
     number: '03.',
-    title: 'Anlık İstatistik & Kontrol',
+    title: 'Canlı Müşteri Paneli',
     description:
-      'Her standın okutma performansını panelden canlı izleyin; Google linkiniz değiştiğinde yeni kart bastırmadan anında güncelleyin.',
+      'Size özel şifresiz performans panelinden QR & NFC okutmalarını canlı takip edin; hedef link veya IBAN değiştiğinde yeni kart bastırmadan güncelleyin.',
     icon: BarChart3,
   },
 ]
@@ -58,36 +119,36 @@ const PACKAGES = [
     popular: false,
     features: [
       '1–3 adet 10×10 cm 3mm Şeffaf Pleksi stand',
-      'Kaymaz EVA sünger taban',
-      'NTAG213 NFC + Dinamik QR kod',
+      'İstediğiniz kart türü (Google, Instagram, WhatsApp, IBAN, Sahibinden)',
+      'Kaymaz EVA sünger taban + NTAG213 NFC & Dinamik QR',
       'İşletme logonuzla özel tasarım',
-      'Uzaktan link güncelleme desteği',
+      'Canlı şifresiz müşteri performans paneli',
     ],
   },
   {
-    name: 'Masa Paketi',
+    name: 'Karma İşletme Paketi',
     quantity: '5–10 Adet',
-    subtitle: 'Kafe, restoran, klinik ve kuaförlerde her masada yorum toplamak için.',
+    subtitle: 'Kafe, restoran, klinik, kuaför ve mağazalarda çok kanallı etkileşim.',
     popular: true,
     badge: 'En Çok Tercih Edilen',
     features: [
-      '5–10 adet 10×10 cm 3mm Şeffaf Pleksi stand',
-      'Kaymaz EVA sünger taban',
+      '5–10 adet karma akıllı stand (Yorum + Instagram + IBAN + Çoklu)',
+      'Kaymaz EVA sünger taban & çizilmez 3mm akrilik',
       'Metal masalar için Anti-Metal çip opsiyonu',
-      'Doğrudan Google 5 Yıldız link optimizasyonu',
+      'Ömür boyu uzaktan link & IBAN güncelleme',
       'Ücretsiz kurumsal tasarım uyarlaması',
     ],
   },
   {
     name: 'Kurumsal / Çok Şubeli',
     quantity: '20+ Adet',
-    subtitle: 'Zincir markalar, oteller ve çok şubeli işletmeler için toplu çözüm.',
+    subtitle: 'Zincir markalar, oto galeriler, oteller ve çok şubeli işletmeler için.',
     popular: false,
     features: [
       '20+ adet toplu üretim fiyat avantajı',
-      'Şube bazlı ayrı NFC & QR yönlendirme',
+      'Şube ve kart türü bazlı ayrı NFC & QR analitiği',
       'Anti-Metal çip seçeneği dahil planlama',
-      'Merkezi link ve şube yönetimi',
+      'Merkezi link, IBAN ve şube yönetimi',
       'Öncelikli üretim ve kurumsal destek',
     ],
   },
@@ -116,16 +177,22 @@ export default function HomePage() {
 
           <nav className="hidden md:flex items-center gap-8 text-[13px] font-medium text-[#6e6e73] dark:text-zinc-400">
             <a
-              href="#nasil-calisir"
+              href="#kart-turleri"
               className="hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors"
             >
-              Nasıl Çalışır
+              Kart Türleri
             </a>
             <a
               href="#donanim"
               className="hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors"
             >
               Donanım
+            </a>
+            <a
+              href="#nasil-calisir"
+              className="hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors"
+            >
+              Nasıl Çalışır
             </a>
             <a
               href="#paketler"
@@ -166,17 +233,16 @@ export default function HomePage() {
           <div className="max-w-4xl mx-auto text-center space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-xs font-medium text-[#1d1d1f] dark:text-[#fafafa]">
               <Wifi className="w-3.5 h-3.5 text-[#10b981]" />
-              <span>NTAG213 NFC + Dinamik QR</span>
+              <span>5+ Akıllı Kart Türü · NTAG213 NFC + Dinamik QR</span>
             </div>
 
             <h1 className="text-4xl sm:text-6xl lg:text-[64px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] leading-[1.06]">
-              Masanızdaki her müşteriyi Google&apos;da{' '}
-              <span className="text-[#10b981]">5 yıldıza</span> dönüştürün.
+              Tek dokunuşla yorum, takipçi ve{' '}
+              <span className="text-[#10b981]">hızlı ödeme.</span>
             </h1>
 
             <p className="text-base sm:text-xl text-[#6e6e73] dark:text-zinc-400 leading-relaxed max-w-2xl mx-auto font-normal">
-              10×10 cm 3mm şeffaf pleksi masa standları ile müşterilerinizi tek
-              dokunuşla doğrudan Google Değerlendirme ekranına ulaştırın.
+              Google Yorum, Instagram, WhatsApp, IBAN Hızlı Ödeme, Sahibinden Mağaza ve Çoklu Link standları — 10×10 cm 3mm şeffaf pleksi tasarımla işletmenizin her noktasında.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
@@ -191,26 +257,15 @@ export default function HomePage() {
               </a>
 
               <a
-                href="#nasil-calisir"
+                href="#cozumler"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#f5f5f7] dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-7 py-3.5 text-sm sm:text-base transition-colors"
               >
-                <span>Nasıl Çalışır?</span>
+                <span>5+ Kart Türünü İncele</span>
               </a>
-            </div>
-
-            <div className="pt-1 flex items-center justify-center gap-2 text-xs text-[#6e6e73] dark:text-zinc-400">
-              <div className="flex items-center gap-0.5 text-[#f59e0b]">
-                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
-                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
-                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
-                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
-                <Star className="w-3.5 h-3.5 fill-[#f59e0b]" />
-              </div>
-              <span>Doğrudan Google İşletme Profili yorum ekranını açar</span>
             </div>
           </div>
 
-          {/* Floating Hardware Stage */}
+          {/* Interactive 5-Template Floating Coaster Stage */}
           <HeroCoasterShowcase />
 
           {/* Crisp Trust Bar */}
@@ -236,6 +291,57 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* 2.5 Multi-Card Solutions Showcase */}
+        <section
+          id="cozumler"
+          className="scroll-mt-20 border-t border-black/[0.08] dark:border-zinc-800 bg-[#f5f5f7] dark:bg-[#09090b] py-20 sm:py-28 px-4 sm:px-6"
+        >
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#10b981] mb-3">
+                NFCPATCH v2 Çoklu Kart Platformu
+              </p>
+              <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] leading-[1.1]">
+                Her ihtiyacınız için özel akıllı stand.
+              </h2>
+              <p className="mt-4 text-base sm:text-lg text-[#6e6e73] dark:text-zinc-400">
+                Tek bir platformdan tüm fiziksel temas noktalarınızı yönetin, canlı istatistikleri izleyin.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {CARD_SOLUTIONS.map((item) => {
+                const Icon = item.icon
+                return (
+                  <div
+                    key={item.title}
+                    className="rounded-3xl bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-7 flex flex-col justify-between gap-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-black/[0.15] dark:hover:border-zinc-700 hover:shadow-lg"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div
+                        className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${item.badgeClass}`}
+                      >
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#f5f5f7] dark:bg-zinc-900 border border-black/[0.06] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
+                        {item.subtitle}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-semibold tracking-tight text-[#1d1d1f] dark:text-[#fafafa]">
+                        {item.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-[#6e6e73] dark:text-zinc-400 leading-relaxed">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* 3. Bento Grid — Hardware & Craftsmanship */}
         <section
           id="donanim"
@@ -250,13 +356,13 @@ export default function HomePage() {
                 Masaüstü kullanım için mühendislik ve estetik.
               </h2>
               <p className="mt-4 text-base sm:text-lg text-[#6e6e73] dark:text-zinc-400 leading-relaxed">
-                Yoğun kafe, restoran ve klinik ortamlarında yıllarca ilk günkü
+                Yoğun kafe, restoran, galeri ve klinik ortamlarında yıllarca ilk günkü
                 netliğini koruması için katmanlı olarak üretildi.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-              {/* Bento Card 1 (Wide) */}
+              {/* Bento Card 1 */}
               <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
                   <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
@@ -278,7 +384,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Bento Card 2 (Compact) */}
+              {/* Bento Card 2 */}
               <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
                   <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
@@ -299,7 +405,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Bento Card 3 (Compact) */}
+              {/* Bento Card 3 */}
               <div className="md:col-span-5 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
                   <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
@@ -321,7 +427,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Bento Card 4 (Wide) */}
+              {/* Bento Card 4 */}
               <div className="md:col-span-7 rounded-3xl bg-[#f5f5f7] dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-between min-h-[260px] transition-all duration-500 hover:-translate-y-0.5 hover:border-black/[0.14] dark:hover:border-zinc-700 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between gap-4">
                   <div className="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 ring-1 ring-inset ring-white/70 dark:ring-white/5 flex items-center justify-center shadow-sm">
@@ -336,9 +442,7 @@ export default function HomePage() {
                     Ömür Boyu Dinamik Yönlendirme
                   </h3>
                   <p className="mt-2.5 text-sm sm:text-base text-[#6e6e73] dark:text-zinc-400 leading-relaxed max-w-xl">
-                    Google Haritalar linkiniz değişse bile yeni stand
-                    bastırmanıza gerek kalmaz. Yönetim panelinden hedef URL&apos;yi
-                    saniyeler içinde güncelleyin.
+                    Google linkiniz, Instagram kullanıcı adınız veya IBAN bilginiz değişse bile yeni stand bastırmanıza gerek kalmaz. Saniyeler içinde uzaktan güncellenir.
                   </p>
                 </div>
               </div>
@@ -415,7 +519,7 @@ export default function HomePage() {
                 İşletmenize Uygun Paketler
               </h2>
               <p className="mt-4 text-base sm:text-lg text-[#6e6e73] dark:text-zinc-400">
-                İhtiyacınız olan adedi seçin, logonuzla hazırlayıp kargolayalım.
+                İhtiyacınız olan kart türlerini ve adedi seçin, logonuzla hazırlayıp kargolayalım.
               </p>
             </div>
 

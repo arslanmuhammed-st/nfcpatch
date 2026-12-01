@@ -1,13 +1,92 @@
 export type NfcType = 'standard' | 'anti_metal'
 export type ProductStatus = 'unassigned' | 'active' | 'disabled'
 export type ScanSource = 'qr' | 'nfc' | 'unknown'
+export type CardType =
+  | 'google_review'
+  | 'instagram'
+  | 'whatsapp'
+  | 'iban'
+  | 'sahibinden'
+  | 'multi_link'
+
+export const ALL_CARD_TYPES: CardType[] = [
+  'google_review',
+  'instagram',
+  'whatsapp',
+  'iban',
+  'sahibinden',
+  'multi_link',
+]
+
+export type CardTypeBreakdown = Record<CardType, number>
+
+export interface MultiLinkGoogleItem {
+  enabled: boolean
+  url: string
+  label?: string
+}
+
+export interface MultiLinkInstagramItem {
+  enabled: boolean
+  input?: string
+  url: string
+  label?: string
+}
+
+export interface MultiLinkWhatsAppItem {
+  enabled: boolean
+  phone?: string
+  message?: string
+  url: string
+  label?: string
+}
+
+export interface MultiLinkSahibindenItem {
+  enabled: boolean
+  url: string
+  label?: string
+}
+
+export interface MultiLinkIbanItem {
+  enabled: boolean
+  account_holder: string
+  bank_name: string
+  iban: string
+  note?: string
+}
+
+export interface CardPayload {
+  // Instagram metadata
+  instagram_username?: string
+  // WhatsApp metadata
+  whatsapp_phone?: string
+  whatsapp_message?: string
+  // IBAN metadata
+  account_holder?: string
+  bank_name?: string
+  iban?: string
+  note?: string
+  // Sahibinden metadata
+  sahibinden_url?: string
+  // Multi-link profile & active links
+  title?: string
+  subtitle?: string
+  links?: {
+    google_review?: MultiLinkGoogleItem
+    instagram?: MultiLinkInstagramItem
+    whatsapp?: MultiLinkWhatsAppItem
+    sahibinden?: MultiLinkSahibindenItem
+    iban?: MultiLinkIbanItem
+  }
+}
 
 export interface Business {
   id: string
   business_name: string
-  google_review_url: string
+  google_review_url: string | null
   city: string | null
   notes: string | null
+  access_token?: string | null
   created_at: string
 }
 
@@ -17,6 +96,9 @@ export interface Product {
   display_code: string
   nfc_type: NfcType
   status: ProductStatus
+  card_type: CardType
+  target_url: string | null
+  card_payload: CardPayload | null
   business_id: string | null
   activated_at: string | null
   created_at: string
@@ -33,6 +115,7 @@ export interface ScanEvent {
     id: string
     product_code: string
     display_code: string
+    card_type?: CardType
     business_id: string | null
     businesses?:
       | {
@@ -52,6 +135,7 @@ export interface DashboardMetrics {
   total_scans: number
   qr_scans: number
   nfc_scans: number
+  card_type_breakdown: CardTypeBreakdown
 }
 
 export interface DailyScanPoint {
@@ -70,6 +154,18 @@ export interface BusinessDirectoryStat {
   total_scans: number
   qr_scans: number
   nfc_scans: number
+  card_type_counts: CardTypeBreakdown
+}
+
+export function createEmptyCardTypeBreakdown(): CardTypeBreakdown {
+  return {
+    google_review: 0,
+    instagram: 0,
+    whatsapp: 0,
+    iban: 0,
+    sahibinden: 0,
+    multi_link: 0,
+  }
 }
 
 export function getProductBusiness(product: Product): Business | null {

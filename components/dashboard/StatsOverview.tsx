@@ -3,11 +3,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
+  ALL_CARD_TYPES,
+  CardType,
+  CardTypeBreakdown,
   DashboardMetrics,
   DailyScanPoint,
   ProductStatus,
   ScanEvent,
+  createEmptyCardTypeBreakdown,
 } from '@/types/database'
+import { CARD_TYPE_META } from '@/utils/cards'
+import { CardTypeBadge, CardTypeIcon } from './shared'
 import {
   Package,
   CheckCircle2,
@@ -20,14 +26,17 @@ import {
   ChevronUp,
   TrendingUp,
   ShieldBan,
+  Layers,
 } from 'lucide-react'
 
 interface StatsOverviewProps {
   supabase: SupabaseClient
   refreshKey: number
   optimisticDelta?: Partial<DashboardMetrics>
+  activeCardTypeFilter?: 'all' | CardType
   onMetricsLoaded?: (metrics: DashboardMetrics) => void
   onSelectStatus?: (status: 'all' | ProductStatus) => void
+  onSelectCardType?: (cardType: 'all' | CardType) => void
 }
 
 const EMPTY_METRICS: DashboardMetrics = {
@@ -38,13 +47,16 @@ const EMPTY_METRICS: DashboardMetrics = {
   total_scans: 0,
   qr_scans: 0,
   nfc_scans: 0,
+  card_type_breakdown: createEmptyCardTypeBreakdown(),
 }
 
 function buildLastSevenDaysSkeleton(): DailyScanPoint[] {
   const days: DailyScanPoint[] = []
   const now = new Date()
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i))
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i)
+    )
     const iso = d.toISOString().slice(0, 10)
     const label = d.toLocaleDateString('tr-TR', {
       day: '2-digit',
@@ -56,12 +68,34 @@ function buildLastSevenDaysSkeleton(): DailyScanPoint[] {
   return days
 }
 
+function parseCardTypeBreakdown(row: Record<string, unknown>): CardTypeBreakdown {
+  const breakdown = createEmptyCardTypeBreakdown()
+  const jsonObj = row.card_type_breakdown as Record<string, unknown> | null | undefined
+
+  if (jsonObj && typeof jsonObj === 'object') {
+    for (const ct of ALL_CARD_TYPES) {
+      breakdown[ct] = Number(jsonObj[ct]) || 0
+    }
+    return breakdown
+  }
+
+  breakdown.google_review = Number(row.google_review_count) || 0
+  breakdown.instagram = Number(row.instagram_count) || 0
+  breakdown.whatsapp = Number(row.whatsapp_count) || 0
+  breakdown.iban = Number(row.iban_count) || 0
+  breakdown.sahibinden = Number(row.sahibinden_count) || 0
+  breakdown.multi_link = Number(row.multi_link_count) || 0
+  return breakdown
+}
+
 const StatsOverview = React.memo(function StatsOverview({
   supabase,
   refreshKey,
   optimisticDelta,
+  activeCardTypeFilter = 'all',
   onMetricsLoaded,
   onSelectStatus,
+  onSelectCardType,
 }: StatsOverviewProps) {
   const [metrics, setMetrics] = useState<DashboardMetrics>(EMPTY_METRICS)
   const [dailyScans, setDailyScans] = useState<DailyScanPoint[]>(() =>
@@ -79,8 +113,39 @@ const StatsOverview = React.memo(function StatsOverview({
       let resolvedMetrics: DashboardMetrics | null = null
 
       if (!rpcRes.error && rpcRes.data) {
-        const row = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data
+        const row = (Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data) as
+          | Record<string, unknown>
+          | undefined
         if (row && typeof row.total_products !== 'undefined') {
+          const hasV2Breakdown =
+            typeof row.card_type_breakdown !== 'undefined' ||
+            typeof row.google_review_count !== 'undefined'
+
+          let breakdown = createEmptyCardTypeBreakdown()
+          if (hasV2Breakdown) {
+            breakdown = parseCardTypeBreakdown(row)
+          } else {
+            // Legacy v1 RPC fallback: fetch card_type counts via head-only queries
+            const typeCounts = await Promise.all(
+              ALL_CARD_TYPES.map((ct) =>
+                supabase
+                  .from('products')
+                  .select('id', { count: 'exact', head: true })
+                  .eq('card_type', ct)
+              )
+            )
+            let anySupported = false
+            ALL_CARD_TYPES.forEach((ct, idx) => {
+              if (!typeCounts[idx].error) {
+                anySupported = true
+                breakdown[ct] = typeCounts[idx].count ?? 0
+              }
+            })
+            if (!anySupported) {
+              breakdown.google_review = Number(row.total_products) || 0
+            }
+          }
+
           resolvedMetrics = {
             total_products: Number(row.total_products) || 0,
             active_products: Number(row.active_products) || 0,
@@ -89,6 +154,7 @@ const StatsOverview = React.memo(function StatsOverview({
             total_scans: Number(row.total_scans) || 0,
             qr_scans: Number(row.qr_scans) || 0,
             nfc_scans: Number(row.nfc_scans) || 0,
+            card_type_breakdown: breakdown,
           }
         }
       }
@@ -103,6 +169,7 @@ const StatsOverview = React.memo(function StatsOverview({
           totalScanRes,
           qrScanRes,
           nfcScanRes,
+          ...typeCountRes
         ] = await Promise.all([
           supabase.from('products').select('id', { count: 'exact', head: true }),
           supabase
@@ -126,7 +193,25 @@ const StatsOverview = React.memo(function StatsOverview({
             .from('scan_events')
             .select('id', { count: 'exact', head: true })
             .eq('source', 'nfc'),
+          ...ALL_CARD_TYPES.map((ct) =>
+            supabase
+              .from('products')
+              .select('id', { count: 'exact', head: true })
+              .eq('card_type', ct)
+          ),
         ])
+
+        const breakdown = createEmptyCardTypeBreakdown()
+        let anyTypeOk = false
+        ALL_CARD_TYPES.forEach((ct, idx) => {
+          if (!typeCountRes[idx].error) {
+            anyTypeOk = true
+            breakdown[ct] = typeCountRes[idx].count ?? 0
+          }
+        })
+        if (!anyTypeOk) {
+          breakdown.google_review = totalProdRes.count ?? 0
+        }
 
         resolvedMetrics = {
           total_products: totalProdRes.count ?? 0,
@@ -136,6 +221,7 @@ const StatsOverview = React.memo(function StatsOverview({
           total_scans: totalScanRes.count ?? 0,
           qr_scans: qrScanRes.count ?? 0,
           nfc_scans: nfcScanRes.count ?? 0,
+          card_type_breakdown: breakdown,
         }
       }
 
@@ -148,7 +234,6 @@ const StatsOverview = React.memo(function StatsOverview({
 
   const loadDailyAndRecent = useCallback(async () => {
     try {
-      // 7-Day QR vs NFC breakdown via RPC with graceful 7-day range fallback
       const dailyRpc = await supabase.rpc('get_daily_scan_breakdown', {
         days_back: 7,
       })
@@ -207,8 +292,8 @@ const StatsOverview = React.memo(function StatsOverview({
         }
       }
 
-      // Recent 10 live scans
-      const { data: recentData } = await supabase
+      // Recent 10 live scans (graceful query including card_type)
+      const { data: recentData, error: recentErr } = await supabase
         .from('scan_events')
         .select(
           `
@@ -221,6 +306,7 @@ const StatsOverview = React.memo(function StatsOverview({
             id,
             product_code,
             display_code,
+            card_type,
             business_id,
             businesses (
               id,
@@ -232,8 +318,35 @@ const StatsOverview = React.memo(function StatsOverview({
         .order('created_at', { ascending: false })
         .limit(10)
 
-      if (recentData) {
+      if (!recentErr && recentData) {
         setRecentScans(recentData as unknown as ScanEvent[])
+      } else {
+        const { data: legacyRecent } = await supabase
+          .from('scan_events')
+          .select(
+            `
+            id,
+            product_id,
+            source,
+            user_agent,
+            created_at,
+            products (
+              id,
+              product_code,
+              display_code,
+              business_id,
+              businesses (
+                id,
+                business_name
+              )
+            )
+          `
+          )
+          .order('created_at', { ascending: false })
+          .limit(10)
+        if (legacyRecent) {
+          setRecentScans(legacyRecent as unknown as ScanEvent[])
+        }
       }
     } catch {
       // preserve prior chart data
@@ -273,6 +386,7 @@ const StatsOverview = React.memo(function StatsOverview({
       total_scans: Math.max(0, metrics.total_scans + (optimisticDelta.total_scans ?? 0)),
       qr_scans: Math.max(0, metrics.qr_scans + (optimisticDelta.qr_scans ?? 0)),
       nfc_scans: Math.max(0, metrics.nfc_scans + (optimisticDelta.nfc_scans ?? 0)),
+      card_type_breakdown: metrics.card_type_breakdown,
     }
   }, [metrics, optimisticDelta])
 
@@ -321,6 +435,7 @@ const StatsOverview = React.memo(function StatsOverview({
             </div>
           ))}
         </div>
+        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 h-16 animate-pulse" />
         <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 h-44 animate-pulse" />
       </div>
     )
@@ -460,6 +575,55 @@ const StatsOverview = React.memo(function StatsOverview({
               )}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Card Type Distribution Pills */}
+      <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl px-4 py-3.5 shadow-xs dark:shadow-none flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+          <Layers className="w-4 h-4 text-[#10b981]" />
+          <span>Kart Türü Dağılımı</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSelectCardType?.('all')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+              activeCardTypeFilter === 'all'
+                ? 'bg-[#1d1d1f] dark:bg-[#fafafa] text-white dark:text-[#09090b] border-transparent shadow-xs'
+                : 'bg-[#f5f5f7] dark:bg-[#09090b] text-[#6e6e73] dark:text-zinc-400 border-black/[0.08] dark:border-zinc-800 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+            }`}
+          >
+            <span>Tümü</span>
+            <span className="font-mono text-[11px] opacity-80">
+              {effectiveMetrics.total_products.toLocaleString('tr-TR')}
+            </span>
+          </button>
+
+          {ALL_CARD_TYPES.map((ct) => {
+            const meta = CARD_TYPE_META[ct]
+            const count = effectiveMetrics.card_type_breakdown[ct] ?? 0
+            const isSelected = activeCardTypeFilter === ct
+            return (
+              <button
+                key={ct}
+                type="button"
+                onClick={() => onSelectCardType?.(isSelected ? 'all' : ct)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                  isSelected
+                    ? `${meta.pillActiveClass} shadow-xs`
+                    : `${meta.badgeClass} hover:opacity-90`
+                }`}
+              >
+                <CardTypeIcon cardType={ct} className="w-3.5 h-3.5 shrink-0" />
+                <span>{meta.shortLabel}</span>
+                <span className="font-mono text-[11px] px-1.5 py-0.2 rounded-full bg-black/[0.06] dark:bg-white/[0.1]">
+                  {count.toLocaleString('tr-TR')}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </section>
 
@@ -605,9 +769,12 @@ const StatsOverview = React.memo(function StatsOverview({
                     className="flex items-center justify-between gap-2 text-xs bg-[#f5f5f7]/70 dark:bg-[#09090b]/70 border border-black/[0.05] dark:border-zinc-800/80 rounded-xl px-3 py-2"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+                      <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa] shrink-0">
                         {evProd?.display_code || 'QR-????'}
                       </span>
+                      {evProd?.card_type && (
+                        <CardTypeBadge cardType={evProd.card_type} short />
+                      )}
                       <span className="text-[#6e6e73] dark:text-zinc-400 truncate">
                         {evBiz?.business_name || 'Tanımsız İşletme'}
                       </span>
@@ -668,6 +835,9 @@ const StatsOverview = React.memo(function StatsOverview({
                           <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa] shrink-0">
                             {evProd?.display_code || 'QR-????'}
                           </span>
+                          {evProd?.card_type && (
+                            <CardTypeBadge cardType={evProd.card_type} short />
+                          )}
                           <span className="text-[#6e6e73] dark:text-zinc-400 truncate">
                             {evBiz?.business_name || 'Tanımsız İşletme'}
                           </span>

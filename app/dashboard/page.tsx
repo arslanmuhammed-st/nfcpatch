@@ -5,18 +5,19 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import {
   Business,
+  CardType,
   DashboardMetrics,
   Product,
   ProductStatus,
+  createEmptyCardTypeBreakdown,
 } from '@/types/database'
 import ThemeToggle from '@/components/ThemeToggle'
-import PrintExportModal from '@/components/PrintExportModal'
+import PrintExportModal from '@/components/dashboard/PrintExportModal'
 import StatsOverview from '@/components/dashboard/StatsOverview'
 import InventoryManager from '@/components/dashboard/InventoryManager'
 import BusinessesTab from '@/components/dashboard/BusinessesTab'
 import ActivateDrawer from '@/components/dashboard/ActivateDrawer'
 import BatchGenerateModal from '@/components/dashboard/BatchGenerateModal'
-import EditProductModal from '@/components/dashboard/EditProductModal'
 import LiveQrTestModal from '@/components/dashboard/LiveQrTestModal'
 import ToastContainer, {
   ToastItem,
@@ -40,6 +41,7 @@ const INITIAL_METRICS: DashboardMetrics = {
   total_scans: 0,
   qr_scans: 0,
   nfc_scans: 0,
+  card_type_breakdown: createEmptyCardTypeBreakdown(),
 }
 
 export default function DashboardPage() {
@@ -53,6 +55,7 @@ export default function DashboardPage() {
   // Workspace view & filter state
   const [viewMode, setViewMode] = useState<'products' | 'businesses'>('products')
   const [statusFilter, setStatusFilter] = useState<'all' | ProductStatus>('all')
+  const [cardTypeFilter, setCardTypeFilter] = useState<'all' | CardType>('all')
   const [refreshKey, setRefreshKey] = useState<number>(0)
   const [refreshing, setRefreshing] = useState<boolean>(false)
 
@@ -66,6 +69,7 @@ export default function DashboardPage() {
 
   // Drawers & Modals state
   const [isActivateOpen, setIsActivateOpen] = useState(false)
+  const [drawerMode, setDrawerMode] = useState<'activate' | 'edit'>('activate')
   const [activatePreselectedProduct, setActivatePreselectedProduct] =
     useState<Product | null>(null)
   const [activatePreselectedBizId, setActivatePreselectedBizId] = useState<
@@ -73,7 +77,6 @@ export default function DashboardPage() {
   >(null)
 
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false)
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [testingProduct, setTestingProduct] = useState<Product | null>(null)
 
   // Print Export Modal state (lazily loads lightweight print records only when opened)
@@ -102,13 +105,22 @@ export default function DashboardPage() {
 
   const fetchBusinesses = useCallback(async () => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('businesses')
-        .select('id, business_name, google_review_url, city, notes, created_at')
+        .select('id, business_name, google_review_url, city, notes, access_token, created_at')
         .order('business_name', { ascending: true })
 
-      if (data) {
+      if (!error && data) {
         setBusinesses(data as Business[])
+      } else {
+        // Fallback if access_token column hasn't been migrated yet
+        const { data: legacy } = await supabase
+          .from('businesses')
+          .select('id, business_name, google_review_url, city, notes, created_at')
+          .order('business_name', { ascending: true })
+        if (legacy) {
+          setBusinesses(legacy as Business[])
+        }
       }
     } finally {
       setLoadingBusinesses(false)
@@ -161,7 +173,7 @@ export default function DashboardPage() {
     setRefreshKey((k) => k + 1)
   }, [])
 
-  // Lazily fetch minimal product rows for PrintExportModal without bloating dashboard RAM
+  // Lazily fetch minimal product rows (including card_type) for PrintExportModal
   const openPrintModal = useCallback(
     async (selectedIds: string[] = []) => {
       setPrintSelectedIds(selectedIds)
@@ -176,28 +188,27 @@ export default function DashboardPage() {
             const { data } = await supabase
               .from('products')
               .select(
-                'id, product_code, display_code, nfc_type, status, business_id, activated_at, created_at'
+                'id, product_code, display_code, card_type, nfc_type, status, business_id, activated_at, created_at'
               )
               .in('id', slice)
               .order('product_code', { ascending: true })
-            if (data) collected.push(...(data as Product[]))
+            if (data) collected.push(...(data as unknown as Product[]))
           }
           setPrintProducts(collected)
         } else {
-          // Paginate in 1000-row chunks so large inventories export reliably
           const all: Product[] = []
           const step = 1000
           for (let offset = 0; offset < 10000; offset += step) {
             const { data } = await supabase
               .from('products')
               .select(
-                'id, product_code, display_code, nfc_type, status, business_id, activated_at, created_at'
+                'id, product_code, display_code, card_type, nfc_type, status, business_id, activated_at, created_at'
               )
               .order('product_code', { ascending: true })
               .range(offset, offset + step - 1)
 
             if (!data || data.length === 0) break
-            all.push(...(data as Product[]))
+            all.push(...(data as unknown as Product[]))
             if (data.length < step) break
           }
           setPrintProducts(all)
@@ -212,12 +223,21 @@ export default function DashboardPage() {
   )
 
   const handleOpenActivate = useCallback((product?: Product) => {
+    setDrawerMode('activate')
     setActivatePreselectedProduct(product ?? null)
     setActivatePreselectedBizId(null)
     setIsActivateOpen(true)
   }, [])
 
+  const handleOpenEdit = useCallback((product: Product) => {
+    setDrawerMode('edit')
+    setActivatePreselectedProduct(product)
+    setActivatePreselectedBizId(null)
+    setIsActivateOpen(true)
+  }, [])
+
   const handleQuickAddCardForBusiness = useCallback((businessId: string) => {
+    setDrawerMode('activate')
     setActivatePreselectedProduct(null)
     setActivatePreselectedBizId(businessId)
     setIsActivateOpen(true)
@@ -227,6 +247,14 @@ export default function DashboardPage() {
     (status: 'all' | ProductStatus) => {
       setViewMode('products')
       setStatusFilter(status)
+    },
+    []
+  )
+
+  const handleSelectCardTypeFromOverview = useCallback(
+    (ct: 'all' | CardType) => {
+      setViewMode('products')
+      setCardTypeFilter(ct)
     },
     []
   )
@@ -243,7 +271,6 @@ export default function DashboardPage() {
       <header className="sticky top-0 z-30 bg-white/85 dark:bg-[#09090b]/90 backdrop-blur-xl border-b border-black/[0.08] dark:border-zinc-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {/* Existing brand logos preserved for Light & Dark modes */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-light.png"
@@ -259,11 +286,11 @@ export default function DashboardPage() {
             <div className="hidden sm:block border-l border-black/[0.08] dark:border-zinc-800 pl-3">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-[#059669] dark:text-emerald-400 font-semibold">
-                  Admin Workspace
+                  NFCPATCH v2
                 </span>
               </div>
               <p className="text-[11px] text-[#6e6e73] dark:text-zinc-500 mt-0.5">
-                Dinamik QR &amp; NTAG213 Yönetim Paneli
+                Çoklu Akıllı Kart &amp; NTAG213 Yönetim Paneli
               </p>
             </div>
           </div>
@@ -325,13 +352,15 @@ export default function DashboardPage() {
 
       {/* Main Workspace */}
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 pb-24">
-        {/* 1. Metrics & 7-Day QR/NFC Activity */}
+        {/* 1. Metrics, Card Type Distribution & 7-Day QR/NFC Activity */}
         <StatsOverview
           supabase={supabase}
           refreshKey={refreshKey}
           optimisticDelta={optimisticDelta}
+          activeCardTypeFilter={cardTypeFilter}
           onMetricsLoaded={handleMetricsLoaded}
           onSelectStatus={handleSelectStatusFromKpi}
+          onSelectCardType={handleSelectCardTypeFromOverview}
         />
 
         {/* 2. Main Tabbed Workspace Card (Envanter | İşletmeler) */}
@@ -374,8 +403,8 @@ export default function DashboardPage() {
 
             <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 hidden sm:block">
               {viewMode === 'products'
-                ? 'Sunucu tabanlı sayfalama (25 kayıt / sayfa) · Anlık arama'
-                : 'İşletme bazlı tek tıkla link güncelleme ve kart atama'}
+                ? 'Sunucu tabanlı sayfalama (25 kayıt / sayfa) · Durum & Kart Türü filtreleri'
+                : 'İşletme bazlı kart türleri, müşteri paneli linki ve toplu güncelleme'}
             </div>
           </div>
 
@@ -387,11 +416,13 @@ export default function DashboardPage() {
               businesses={businesses}
               statusFilter={statusFilter}
               onStatusFilterChange={setStatusFilter}
+              cardTypeFilter={cardTypeFilter}
+              onCardTypeFilterChange={setCardTypeFilter}
               refreshKey={refreshKey}
               onMutated={() => triggerGlobalRefresh(false)}
               onOptimisticMetricsDelta={handleOptimisticDelta}
               onOpenActivate={handleOpenActivate}
-              onOpenEdit={setEditingProduct}
+              onOpenEdit={handleOpenEdit}
               onOpenTest={setTestingProduct}
               onOpenBatch={() => setIsBatchModalOpen(true)}
               onOpenPrintSelected={(ids) => openPrintModal(ids)}
@@ -401,6 +432,7 @@ export default function DashboardPage() {
           ) : (
             <BusinessesTab
               supabase={supabase}
+              siteUrl={siteUrl}
               businesses={businesses}
               loadingBusinesses={loadingBusinesses}
               refreshKey={refreshKey}
@@ -412,9 +444,10 @@ export default function DashboardPage() {
         </section>
       </main>
 
-      {/* Slide-Over Field Activation Drawer */}
+      {/* Dynamic Smart Activation & Edit Drawer */}
       <ActivateDrawer
         isOpen={isActivateOpen}
+        mode={drawerMode}
         onClose={() => {
           setIsActivateOpen(false)
           setActivatePreselectedProduct(null)
@@ -433,25 +466,13 @@ export default function DashboardPage() {
         showToast={showToast}
       />
 
-      {/* Chunked Batch Product Generator Modal */}
+      {/* Chunked Multi-Card Batch Product Generator Modal */}
       <BatchGenerateModal
         isOpen={isBatchModalOpen}
         onClose={() => setIsBatchModalOpen(false)}
         supabase={supabase}
         siteUrl={siteUrl}
         onGenerated={() => triggerGlobalRefresh(false)}
-        showToast={showToast}
-      />
-
-      {/* Edit Product & Linked Business Modal */}
-      <EditProductModal
-        product={editingProduct}
-        onClose={() => setEditingProduct(null)}
-        supabase={supabase}
-        onSaved={(savedBiz) => {
-          if (savedBiz) handleBusinessUpdated(savedBiz)
-          else triggerGlobalRefresh(false)
-        }}
         showToast={showToast}
       />
 
@@ -462,7 +483,7 @@ export default function DashboardPage() {
         siteUrl={siteUrl}
       />
 
-      {/* Memory-Safe Print PDF & CSV Export Modal */}
+      {/* Multi-Template Press-Ready PDF & CSV Export Modal */}
       <PrintExportModal
         isOpen={isPrintModalOpen}
         onClose={() => {

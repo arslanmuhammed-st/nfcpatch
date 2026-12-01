@@ -3,13 +3,16 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
+  ALL_CARD_TYPES,
   Business,
+  CardType,
   DashboardMetrics,
   Product,
   ProductStatus,
   getProductBusiness,
 } from '@/types/database'
-import { StatusBadge } from './shared'
+import { CARD_TYPE_META, getCardDestinationPreview } from '@/utils/cards'
+import { CardTypeBadge, CardTypeIcon, StatusBadge } from './shared'
 import { ToastType } from './ToastContainer'
 import BulkAssignModal from './BulkAssignModal'
 import {
@@ -38,6 +41,8 @@ interface InventoryManagerProps {
   businesses: Business[]
   statusFilter: 'all' | ProductStatus
   onStatusFilterChange: (status: 'all' | ProductStatus) => void
+  cardTypeFilter: 'all' | CardType
+  onCardTypeFilterChange: (cardType: 'all' | CardType) => void
   refreshKey: number
   onMutated: () => void
   onOptimisticMetricsDelta?: (delta: Partial<DashboardMetrics>) => void
@@ -57,6 +62,8 @@ const InventoryManager = React.memo(function InventoryManager({
   businesses,
   statusFilter,
   onStatusFilterChange,
+  cardTypeFilter,
+  onCardTypeFilterChange,
   refreshKey,
   onMutated,
   onOptimisticMetricsDelta,
@@ -78,7 +85,7 @@ const InventoryManager = React.memo(function InventoryManager({
   const [searchInput, setSearchInput] = useState<string>('')
   const [debouncedSearch, setDebouncedSearch] = useState<string>('')
 
-  // Row selection (persists across pages until cleared or mutated)
+  // Row selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [bulkSubmitting, setBulkSubmitting] = useState<boolean>(false)
@@ -93,10 +100,10 @@ const InventoryManager = React.memo(function InventoryManager({
     return () => clearTimeout(timer)
   }, [searchInput])
 
-  // Reset to page 1 when status filter or search changes
+  // Reset to page 1 when filters or search change
   useEffect(() => {
     setPage(1)
-  }, [statusFilter, debouncedSearch])
+  }, [statusFilter, cardTypeFilter, debouncedSearch])
 
   const fetchPage = useCallback(
     async (targetPage: number, isInitialLoad = false) => {
@@ -110,7 +117,6 @@ const InventoryManager = React.memo(function InventoryManager({
 
         let matchedBusinessIds: string[] = []
         if (debouncedSearch) {
-          // Sanitize characters that could break PostgREST .or() syntax
           const safeTerm = debouncedSearch.replace(/[,()]/g, ' ').trim()
           if (safeTerm) {
             const { data: matchingBiz } = await supabase
@@ -136,6 +142,9 @@ const InventoryManager = React.memo(function InventoryManager({
             id,
             product_code,
             display_code,
+            card_type,
+            target_url,
+            card_payload,
             nfc_type,
             status,
             business_id,
@@ -147,6 +156,7 @@ const InventoryManager = React.memo(function InventoryManager({
               google_review_url,
               city,
               notes,
+              access_token,
               created_at
             )
           `,
@@ -155,6 +165,10 @@ const InventoryManager = React.memo(function InventoryManager({
 
         if (statusFilter !== 'all') {
           query = query.eq('status', statusFilter)
+        }
+
+        if (cardTypeFilter !== 'all') {
+          query = query.eq('card_type', cardTypeFilter)
         }
 
         if (debouncedSearch) {
@@ -190,7 +204,7 @@ const InventoryManager = React.memo(function InventoryManager({
         }
       }
     },
-    [supabase, statusFilter, debouncedSearch, showToast]
+    [supabase, statusFilter, cardTypeFilter, debouncedSearch, showToast]
   )
 
   const hasLoadedOnceRef = useRef(false)
@@ -204,7 +218,6 @@ const InventoryManager = React.memo(function InventoryManager({
   const startItem = totalCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1
   const endItem = Math.min(totalCount, page * PAGE_SIZE)
 
-  // Ensure current page is valid when total count shrinks
   useEffect(() => {
     if (page > totalPages && totalPages >= 1) {
       setPage(totalPages)
@@ -223,7 +236,6 @@ const InventoryManager = React.memo(function InventoryManager({
       const nextStatus: ProductStatus =
         prevStatus === 'active' ? 'disabled' : 'active'
 
-      // Optimistic update on local page rows + KPI metrics delta
       setTogglingId(product.id)
       setProducts((prev) =>
         prev.map((item) =>
@@ -242,7 +254,6 @@ const InventoryManager = React.memo(function InventoryManager({
           .eq('id', product.id)
 
         if (error) {
-          // Rollback
           setProducts((prev) =>
             prev.map((item) =>
               item.id === product.id ? { ...item, status: prevStatus } : item
@@ -283,7 +294,6 @@ const InventoryManager = React.memo(function InventoryManager({
     [siteUrl, showToast]
   )
 
-  // Selection helpers
   const toggleSelectProduct = useCallback((id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev)
@@ -308,7 +318,6 @@ const InventoryManager = React.memo(function InventoryManager({
     })
   }, [allOnPageSelected, products])
 
-  // Batch status update in a single Supabase query (with optimistic UI update)
   const handleBulkStatus = useCallback(
     async (targetStatus: 'active' | 'disabled') => {
       const ids = Array.from(selectedIds)
@@ -319,12 +328,11 @@ const InventoryManager = React.memo(function InventoryManager({
 
       try {
         if (targetStatus === 'active') {
-          // Only cards with an assigned business_id can be activated
           const { data: updatedRows, error } = await supabase
             .from('products')
             .update({ status: 'active' })
             .in('id', ids)
-            .not('business_id', 'is', null)
+            .or('business_id.not.is.null,target_url.not.is.null')
             .select('id')
 
           if (error) {
@@ -335,7 +343,7 @@ const InventoryManager = React.memo(function InventoryManager({
           const updatedCount = updatedRows?.length ?? 0
           if (updatedCount === 0) {
             showToast(
-              'Aktifleştirmek için önce işletme atanmış kart seçin veya "Toplu İşletmeye Ata" kullanın.',
+              'Aktifleştirmek için önce işletme veya hedef tanımlı kart seçin.',
               'info'
             )
             return
@@ -351,7 +359,6 @@ const InventoryManager = React.memo(function InventoryManager({
           )
           showToast(`${updatedCount} kart toplu olarak aktifleştirildi.`, 'success')
         } else {
-          // Optimistically mark visible selected cards disabled
           setProducts((prev) =>
             prev.map((item) =>
               selectedIds.has(item.id) ? { ...item, status: 'disabled' } : item
@@ -392,9 +399,12 @@ const InventoryManager = React.memo(function InventoryManager({
     { key: 'disabled', label: 'Pasif', count: metrics.disabled_products },
   ]
 
+  const hasActiveFilters =
+    Boolean(debouncedSearch) || statusFilter !== 'all' || cardTypeFilter !== 'all'
+
   return (
     <div className="space-y-4">
-      {/* Toolbar: Status Filter Tabs & Debounced Server Search */}
+      {/* Toolbar Row 1: Status Filter Tabs & Debounced Server Search */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
           {filterTabs.map((tab) => {
@@ -450,6 +460,39 @@ const InventoryManager = React.memo(function InventoryManager({
         </div>
       </div>
 
+      {/* Toolbar Row 2: Card Type Filter Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => onCardTypeFilterChange('all')}
+          className={`px-3 py-1.5 rounded-full text-[11px] font-semibold border whitespace-nowrap transition-all cursor-pointer ${
+            cardTypeFilter === 'all'
+              ? 'bg-[#1d1d1f] dark:bg-[#fafafa] text-white dark:text-[#09090b] border-transparent'
+              : 'bg-[#f5f5f7] dark:bg-[#09090b] text-[#6e6e73] dark:text-zinc-400 border-black/[0.08] dark:border-zinc-800 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+          }`}
+        >
+          Tüm Türler
+        </button>
+
+        {ALL_CARD_TYPES.map((ct) => {
+          const meta = CARD_TYPE_META[ct]
+          const isSelected = cardTypeFilter === ct
+          return (
+            <button
+              key={ct}
+              type="button"
+              onClick={() => onCardTypeFilterChange(isSelected ? 'all' : ct)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border whitespace-nowrap transition-all cursor-pointer ${
+                isSelected ? meta.pillActiveClass : `${meta.badgeClass} opacity-90 hover:opacity-100`
+              }`}
+            >
+              <CardTypeIcon cardType={ct} className="w-3 h-3 shrink-0" />
+              <span>{meta.shortLabel}</span>
+            </button>
+          )
+        })}
+      </div>
+
       {/* Skeleton Loading State */}
       {loading ? (
         <div className="border border-black/[0.08] dark:border-zinc-800 rounded-xl overflow-hidden">
@@ -466,7 +509,7 @@ const InventoryManager = React.memo(function InventoryManager({
                     <div className="h-3 w-14 rounded bg-black/[0.06] dark:bg-zinc-800/80" />
                   </div>
                 </div>
-                <div className="hidden sm:block h-5 w-16 rounded-full bg-black/[0.06] dark:bg-zinc-800" />
+                <div className="hidden sm:block h-5 w-20 rounded-full bg-black/[0.06] dark:bg-zinc-800" />
                 <div className="hidden md:block h-4 w-44 rounded bg-black/[0.06] dark:bg-zinc-800" />
                 <div className="flex items-center gap-2">
                   <div className="h-7 w-20 rounded-lg bg-black/[0.06] dark:bg-zinc-800" />
@@ -481,22 +524,23 @@ const InventoryManager = React.memo(function InventoryManager({
           <QrCode className="w-8 h-8 text-[#6e6e73] dark:text-zinc-600 mx-auto" />
           <div className="space-y-1">
             <p className="text-sm font-medium text-[#1d1d1f] dark:text-zinc-300">
-              {debouncedSearch || statusFilter !== 'all'
+              {hasActiveFilters
                 ? 'Filtreyle eşleşen ürün bulunamadı'
                 : 'Henüz envanterde ürün bulunmuyor'}
             </p>
             <p className="text-xs text-[#6e6e73] dark:text-zinc-500">
-              {debouncedSearch || statusFilter !== 'all'
-                ? 'Arama terimini temizleyin veya farklı bir durum filtresi deneyin.'
+              {hasActiveFilters
+                ? 'Arama terimini temizleyin veya farklı bir durum/kart türü filtresi deneyin.'
                 : '"Yeni Parti Üret" butonunu kullanarak ilk QR/NFC ürün partinizi oluşturabilirsiniz.'}
             </p>
           </div>
-          {debouncedSearch || statusFilter !== 'all' ? (
+          {hasActiveFilters ? (
             <button
               type="button"
               onClick={() => {
                 setSearchInput('')
                 onStatusFilterChange('all')
+                onCardTypeFilterChange('all')
               }}
               className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer"
             >
@@ -533,17 +577,18 @@ const InventoryManager = React.memo(function InventoryManager({
                       className="w-4 h-4 rounded accent-[#10b981] cursor-pointer"
                     />
                   </th>
-                  <th className="py-3 px-4">Kod</th>
-                  <th className="py-3 px-4">NFC Tipi</th>
-                  <th className="py-3 px-4">Durum</th>
-                  <th className="py-3 px-4">Atanan İşletme &amp; Hedef Link</th>
-                  <th className="py-3 px-4 text-right">İşlemler</th>
+                  <th className="py-3 px-3">Kod</th>
+                  <th className="py-3 px-3">Kart Türü</th>
+                  <th className="py-3 px-3">Durum</th>
+                  <th className="py-3 px-3">İşletme &amp; Hedef</th>
+                  <th className="py-3 px-3 text-right">İşlemler</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.06] dark:divide-zinc-800 text-sm">
                 {products.map((product) => {
                   const biz = getProductBusiness(product)
                   const isSelected = selectedIds.has(product.id)
+                  const destPreview = getCardDestinationPreview(product)
                   return (
                     <tr
                       key={product.id}
@@ -562,26 +607,29 @@ const InventoryManager = React.memo(function InventoryManager({
                           className="w-4 h-4 rounded accent-[#10b981] cursor-pointer"
                         />
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa] whitespace-nowrap">
-                        <div>{product.display_code}</div>
+                      <td className="py-3.5 px-3 font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa] whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span>{product.display_code}</span>
+                          {product.nfc_type === 'anti_metal' && (
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300">
+                              AM
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 font-normal">
                           /r/{product.product_code}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300">
-                          {product.nfc_type === 'anti_metal'
-                            ? 'Anti-Metal'
-                            : 'Standart'}
-                        </span>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <CardTypeBadge cardType={product.card_type} />
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <StatusBadge status={product.status} />
                       </td>
-                      <td className="py-3.5 px-4 max-w-xs">
-                        {biz ? (
-                          <div className="space-y-0.5">
-                            <div className="font-medium text-[#1d1d1f] dark:text-zinc-100 flex items-center gap-1.5">
+                      <td className="py-3.5 px-3 max-w-xs">
+                        <div className="space-y-0.5">
+                          {biz ? (
+                            <div className="font-medium text-[#1d1d1f] dark:text-zinc-100 flex items-center gap-1.5 text-xs sm:text-sm">
                               <Building2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
                               <span className="truncate">{biz.business_name}</span>
                               {biz.city && (
@@ -590,22 +638,23 @@ const InventoryManager = React.memo(function InventoryManager({
                                 </span>
                               )}
                             </div>
-                            <a
-                              href={biz.google_review_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs text-[#6e6e73] dark:text-zinc-400 hover:text-[#10b981] truncate block font-mono"
-                            >
-                              {biz.google_review_url}
-                            </a>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-[#6e6e73] dark:text-zinc-500 italic">
-                            Henüz işletme atanmadı
-                          </span>
-                        )}
+                          ) : product.status === 'unassigned' ? (
+                            <span className="text-xs text-[#6e6e73] dark:text-zinc-500 italic">
+                              Henüz aktive edilmedi
+                            </span>
+                          ) : (
+                            <span className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
+                              Bağımsız Kart
+                            </span>
+                          )}
+                          {product.status !== 'unassigned' && (
+                            <p className="text-xs text-[#6e6e73] dark:text-zinc-400 truncate font-mono">
+                              {destPreview}
+                            </p>
+                          )}
+                        </div>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           {product.status === 'unassigned' ? (
                             <button
@@ -662,7 +711,7 @@ const InventoryManager = React.memo(function InventoryManager({
                             className="inline-flex items-center gap-1 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
-                            <span>Test</span>
+                            <span>Test Et</span>
                           </button>
                         </div>
                       </td>
@@ -697,6 +746,7 @@ const InventoryManager = React.memo(function InventoryManager({
               {products.map((product) => {
                 const biz = getProductBusiness(product)
                 const isSelected = selectedIds.has(product.id)
+                const destPreview = getCardDestinationPreview(product)
                 return (
                   <div
                     key={product.id}
@@ -706,8 +756,8 @@ const InventoryManager = React.memo(function InventoryManager({
                         : 'bg-[#f5f5f7] dark:bg-[#09090b] border-black/[0.08] dark:border-zinc-800'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -718,33 +768,31 @@ const InventoryManager = React.memo(function InventoryManager({
                         <span className="font-mono font-bold text-base text-[#1d1d1f] dark:text-[#fafafa]">
                           {product.display_code}
                         </span>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400">
-                          {product.nfc_type === 'anti_metal'
-                            ? 'Anti-Metal'
-                            : 'Standart'}
-                        </span>
+                        <CardTypeBadge cardType={product.card_type} short />
                       </div>
                       <StatusBadge status={product.status} />
                     </div>
 
-                    {biz ? (
+                    {product.status !== 'unassigned' ? (
                       <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg p-2.5 space-y-1">
-                        <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa] flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
-                          <span>{biz.business_name}</span>
-                          {biz.city && (
-                            <span className="text-[#6e6e73] dark:text-zinc-500 font-normal">
-                              ({biz.city})
-                            </span>
-                          )}
-                        </div>
+                        {biz && (
+                          <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa] flex items-center gap-1.5">
+                            <Building2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+                            <span>{biz.business_name}</span>
+                            {biz.city && (
+                              <span className="text-[#6e6e73] dark:text-zinc-500 font-normal">
+                                ({biz.city})
+                              </span>
+                            )}
+                          </div>
+                        )}
                         <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400 font-mono truncate">
-                          {biz.google_review_url}
+                          {destPreview}
                         </p>
                       </div>
                     ) : (
                       <p className="text-xs text-[#6e6e73] dark:text-zinc-500 italic">
-                        Henüz bir işletmeye tanımlanmadı (/r/{product.product_code})
+                        Henüz aktive edilmedi (/r/{product.product_code})
                       </p>
                     )}
 
@@ -803,7 +851,7 @@ const InventoryManager = React.memo(function InventoryManager({
                         className="inline-flex items-center justify-center gap-1 bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer"
                       >
                         <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
-                        <span>Test</span>
+                        <span>Test Et</span>
                       </button>
                     </div>
                   </div>

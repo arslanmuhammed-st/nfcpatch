@@ -21,12 +21,12 @@ export default function DashboardPrintPage() {
         const { data } = await supabase
           .from('products')
           .select(
-            'id, product_code, display_code, nfc_type, status, business_id, activated_at, created_at'
+            'id, product_code, display_code, card_type, nfc_type, status, business_id, activated_at, created_at'
           )
           .order('product_code', { ascending: true })
           .range(offset, offset + step - 1)
         if (!data || data.length === 0) break
-        all.push(...(data as Product[]))
+        all.push(...(data as unknown as Product[]))
         if (data.length < step) break
       }
       setProducts(all)

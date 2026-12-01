@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import QRCode from 'qrcode'
 import { Product } from '@/types/database'
-import { StatusBadge } from './shared'
-import { QrCode, X, Loader2, Check, Copy, ExternalLink } from 'lucide-react'
+import { getCardDestinationPreview, getSafeCardType } from '@/utils/cards'
+import { CardTypeBadge, StatusBadge } from './shared'
+import { QrCode, X, Loader2, Check, Copy, ExternalLink, Smartphone } from 'lucide-react'
 
 interface LiveQrTestModalProps {
   product: Product | null
@@ -45,6 +46,16 @@ const LiveQrTestModal = React.memo(function LiveQrTestModal({
     return `${siteUrl}/r/${product.product_code}?s=qr`
   }, [product, urlMode, siteUrl])
 
+  const cardPreviewUrl = useMemo(() => {
+    if (!product) return ''
+    const ct = getSafeCardType(product.card_type)
+    if (ct !== 'iban' && ct !== 'multi_link') return ''
+    if (urlMode === 'local' && typeof window !== 'undefined') {
+      return `${window.location.origin}/c/${product.product_code}`
+    }
+    return `${siteUrl}/c/${product.product_code}`
+  }, [product, urlMode, siteUrl])
+
   useEffect(() => {
     if (!currentUrl) {
       setQrDataUrl('')
@@ -70,6 +81,8 @@ const LiveQrTestModal = React.memo(function LiveQrTestModal({
   }, [currentUrl])
 
   if (!product) return null
+
+  const destinationPreview = getCardDestinationPreview(product)
 
   async function handleCopy() {
     if (!currentUrl) return
@@ -146,26 +159,27 @@ const LiveQrTestModal = React.memo(function LiveQrTestModal({
                 <img
                   src={qrDataUrl}
                   alt={product.display_code}
-                  className="w-52 h-52 object-contain"
+                  className="w-48 h-48 object-contain"
                 />
               </div>
             ) : (
-              <div className="w-52 h-52 flex items-center justify-center text-[#6e6e73] dark:text-zinc-500">
+              <div className="w-48 h-48 flex items-center justify-center text-[#6e6e73] dark:text-zinc-500">
                 <Loader2 className="w-6 h-6 animate-spin text-[#10b981]" />
               </div>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <span className="font-mono font-bold text-sm text-[#1d1d1f] dark:text-[#fafafa]">
                 {product.display_code}
               </span>
+              <CardTypeBadge cardType={product.card_type} />
               <StatusBadge status={product.status} />
             </div>
           </div>
 
-          <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3 space-y-1">
+          <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-3 space-y-1.5">
             <div className="text-[11px] text-[#6e6e73] dark:text-zinc-400 flex items-center justify-between">
-              <span>QR İçindeki Yönlendirme Adresi:</span>
+              <span>QR Yönlendirme Adresi:</span>
               <span className="font-mono text-[#10b981] font-medium">
                 {urlMode === 'production' ? 'Canlı' : 'Yerel'}
               </span>
@@ -173,9 +187,12 @@ const LiveQrTestModal = React.memo(function LiveQrTestModal({
             <div className="font-mono text-xs text-[#1d1d1f] dark:text-zinc-200 break-all select-all">
               {currentUrl}
             </div>
+            <div className="pt-1 border-t border-black/[0.06] dark:border-zinc-800 text-[11px] text-[#6e6e73] dark:text-zinc-400 truncate">
+              Hedef: <span className="font-medium text-[#1d1d1f] dark:text-zinc-200">{destinationPreview}</span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-1">
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
             <button
               type="button"
               onClick={handleCopy}
@@ -201,9 +218,21 @@ const LiveQrTestModal = React.memo(function LiveQrTestModal({
               className="inline-flex items-center justify-center gap-2 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
-              <span>Aç</span>
+              <span>Test Et</span>
             </a>
           </div>
+
+          {cardPreviewUrl && (
+            <a
+              href={cardPreviewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full inline-flex items-center justify-center gap-2 bg-violet-50 dark:bg-violet-500/10 hover:bg-violet-100 dark:hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/25 font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>Mobil Kart Ekranını Önizle (/c/{product.product_code})</span>
+            </a>
+          )}
         </div>
       </div>
     </div>

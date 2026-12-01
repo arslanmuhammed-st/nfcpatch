@@ -829,7 +829,7 @@ const StatsOverview = React.memo(function StatsOverview({
         </div>
 
         {/* Scannable Recent Activity Feed */}
-        <div className="lg:col-span-5 bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col gap-3.5">
+        <div className="lg:col-span-5 min-w-0 overflow-hidden bg-white dark:bg-[#111114] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -851,7 +851,7 @@ const StatsOverview = React.memo(function StatsOverview({
               description="İlk QR taraması veya NFC dokunuşu burada anlık olarak listelenir."
             />
           ) : (
-            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06] max-h-[260px] overflow-y-auto pr-1 -mr-1">
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06] max-h-[260px] overflow-y-auto overflow-x-hidden pr-1 thin-scrollbar">
               {recentScans.map((ev) => {
                 const evProd = ev.products
                 const evBiz = evProd?.businesses
@@ -864,7 +864,7 @@ const StatsOverview = React.memo(function StatsOverview({
                 return (
                   <div
                     key={ev.id}
-                    className="py-2.5 px-2 -mx-2 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3"
+                    className="py-2.5 px-2 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3 min-w-0"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">

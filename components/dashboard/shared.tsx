@@ -18,7 +18,7 @@ export function normalizeUrl(raw: string): string {
 export function StatusBadge({ status }: { status: ProductStatus }) {
   if (status === 'active') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/20">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/20 whitespace-nowrap">
         <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] dark:bg-emerald-400 animate-pulse" />
         Aktif
       </span>
@@ -26,14 +26,14 @@ export function StatusBadge({ status }: { status: ProductStatus }) {
   }
   if (status === 'unassigned') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 dark:bg-[#f59e0b]/10 text-amber-700 dark:text-[#f59e0b] border border-amber-200/80 dark:border-[#f59e0b]/25">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-[#f59e0b]/10 text-amber-700 dark:text-[#f59e0b] border border-amber-200/80 dark:border-[#f59e0b]/25 whitespace-nowrap">
         <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
         Boşta
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-500/20">
+    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-500/20 whitespace-nowrap">
       <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
       Pasif
     </span>
@@ -76,7 +76,7 @@ export function CardTypeBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${meta.badgeClass}`}
     >
       <CardTypeIcon cardType={safe} className="w-3 h-3 shrink-0" />
       <span>{short ? meta.shortLabel : meta.label}</span>

@@ -98,7 +98,7 @@ export default function DashboardPage() {
       setToasts((prev) => [...prev.slice(-3), { id, message, type }])
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id))
-      }, 3400)
+      }, 3200)
     },
     []
   )
@@ -107,13 +107,14 @@ export default function DashboardPage() {
     try {
       const { data, error } = await supabase
         .from('businesses')
-        .select('id, business_name, google_review_url, city, notes, access_token, created_at')
+        .select(
+          'id, business_name, google_review_url, city, notes, access_token, created_at'
+        )
         .order('business_name', { ascending: true })
 
       if (!error && data) {
         setBusinesses(data as Business[])
       } else {
-        // Fallback if access_token column hasn't been migrated yet
         const { data: legacy } = await supabase
           .from('businesses')
           .select('id, business_name, google_review_url, city, notes, created_at')
@@ -145,17 +146,20 @@ export default function DashboardPage() {
     setOptimisticDelta(undefined)
   }, [])
 
-  const handleOptimisticDelta = useCallback((delta: Partial<DashboardMetrics>) => {
-    setOptimisticDelta((prev) => ({
-      total_products: (prev?.total_products ?? 0) + (delta.total_products ?? 0),
-      active_products:
-        (prev?.active_products ?? 0) + (delta.active_products ?? 0),
-      unassigned_products:
-        (prev?.unassigned_products ?? 0) + (delta.unassigned_products ?? 0),
-      disabled_products:
-        (prev?.disabled_products ?? 0) + (delta.disabled_products ?? 0),
-    }))
-  }, [])
+  const handleOptimisticDelta = useCallback(
+    (delta: Partial<DashboardMetrics>) => {
+      setOptimisticDelta((prev) => ({
+        total_products: (prev?.total_products ?? 0) + (delta.total_products ?? 0),
+        active_products:
+          (prev?.active_products ?? 0) + (delta.active_products ?? 0),
+        unassigned_products:
+          (prev?.unassigned_products ?? 0) + (delta.unassigned_products ?? 0),
+        disabled_products:
+          (prev?.disabled_products ?? 0) + (delta.disabled_products ?? 0),
+      }))
+    },
+    []
+  )
 
   const handleBusinessCreated = useCallback((biz: Business) => {
     setBusinesses((prev) => {
@@ -267,73 +271,73 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#f5f5f7] dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#fafafa] flex flex-col transition-colors duration-200">
-      {/* Top SaaS Workspace Header */}
-      <header className="sticky top-0 z-30 bg-white/85 dark:bg-[#09090b]/90 backdrop-blur-xl border-b border-black/[0.08] dark:border-zinc-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      {/* Compact Single-Row Sticky Command Header */}
+      <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#09090b]/92 backdrop-blur-xl border-b border-black/[0.08] dark:border-zinc-800">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+          {/* Left: Brand Logo + Subtle v2 Pill */}
+          <div className="flex items-center gap-2 shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-light.png"
               alt="NFCPATCH"
-              className="h-9 w-auto object-contain block dark:hidden"
+              className="h-7 sm:h-8 w-auto object-contain block dark:hidden"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo.png"
               alt="NFCPATCH"
-              className="h-9 w-auto object-contain hidden dark:block"
+              className="h-7 sm:h-8 w-auto object-contain hidden dark:block"
             />
-            <div className="hidden sm:block border-l border-black/[0.08] dark:border-zinc-800 pl-3">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-[#059669] dark:text-emerald-400 font-semibold">
-                  NFCPATCH v2
-                </span>
-              </div>
-              <p className="text-[11px] text-[#6e6e73] dark:text-zinc-500 mt-0.5">
-                Çoklu Akıllı Kart &amp; NTAG213 Yönetim Paneli
-              </p>
-            </div>
+            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 text-[#059669] dark:text-emerald-400 leading-none">
+              v2
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* Right: Compact Action Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => handleOpenActivate()}
-              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-[#10b981] hover:bg-[#059669] text-white dark:text-zinc-950 font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Zap className="w-4 h-4" />
-              <span>Hızlı Aktivasyon</span>
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xs:inline sm:inline">Hızlı Aktivasyon</span>
+              <span className="xs:hidden sm:hidden">Aktive Et</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsBatchModalOpen(true)}
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              title="Yeni Parti Üret"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <PlusCircle className="w-4 h-4 text-[#10b981]" />
-              <span>Yeni Parti Üret</span>
+              <PlusCircle className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+              <span className="hidden md:inline">Parti Üret</span>
             </button>
 
             <button
               type="button"
               onClick={() => openPrintModal([])}
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              title="Matbaa PDF Çıktısı"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Printer className="w-4 h-4 text-[#10b981]" />
-              <span className="hidden md:inline">Matbaa Baskı Çıktısı</span>
-              <span className="md:hidden">Baskı</span>
+              <Printer className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+              <span className="hidden md:inline">Matbaa PDF</span>
             </button>
 
-            <ThemeToggle className="rounded-xl" />
+            <div className="hidden sm:block h-5 w-px bg-black/[0.08] dark:bg-zinc-800 mx-0.5" />
+
+            <ThemeToggle className="rounded-lg !p-1.5" />
 
             <button
               type="button"
               onClick={() => triggerGlobalRefresh(true)}
               title="Verileri Yenile"
-              className="p-2 rounded-xl bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors cursor-pointer"
+              aria-label="Verileri Yenile"
+              className="p-1.5 rounded-lg bg-white dark:bg-[#18181b] hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 border border-black/[0.08] dark:border-zinc-800 text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] transition-colors cursor-pointer"
             >
               <RefreshCw
-                className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#10b981]' : ''}`}
+                className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#10b981]' : ''}`}
               />
             </button>
 
@@ -341,18 +345,19 @@ export default function DashboardPage() {
               type="button"
               onClick={handleLogout}
               title="Çıkış Yap"
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-[#18181b] hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-200 dark:hover:border-rose-500/30 hover:text-rose-600 dark:hover:text-rose-300 text-[#6e6e73] dark:text-zinc-400 border border-black/[0.08] dark:border-zinc-800 px-3 py-2 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              aria-label="Çıkış Yap"
+              className="inline-flex items-center gap-1 bg-white dark:bg-[#18181b] hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-200 dark:hover:border-rose-500/30 hover:text-rose-600 dark:hover:text-rose-300 text-[#6e6e73] dark:text-zinc-400 border border-black/[0.08] dark:border-zinc-800 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Çıkış</span>
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">Çıkış</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Workspace */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 pb-24">
-        {/* 1. Metrics, Card Type Distribution & 7-Day QR/NFC Activity */}
+      <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-3.5 flex-1 pb-24">
+        {/* 1. Compact KPI Strip + Collapsible Analytics & Live Feed */}
         <StatsOverview
           supabase={supabase}
           refreshKey={refreshKey}
@@ -363,15 +368,15 @@ export default function DashboardPage() {
           onSelectCardType={handleSelectCardTypeFromOverview}
         />
 
-        {/* 2. Main Tabbed Workspace Card (Envanter | İşletmeler) */}
-        <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-5 shadow-xs dark:shadow-none">
-          {/* Primary Section Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] dark:border-zinc-800 pb-4">
-            <div className="inline-flex items-center bg-[#f5f5f7] dark:bg-[#09090b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
+        {/* 2. Primary Workspace Card (Envanter | İşletmeler) */}
+        <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 space-y-3.5 shadow-xs dark:shadow-none">
+          {/* Compact Workspace Switcher */}
+          <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] dark:border-zinc-800 pb-3">
+            <div className="inline-flex items-center bg-[#f5f5f7] dark:bg-[#09090b] p-0.5 rounded-xl border border-black/[0.08] dark:border-zinc-800">
               <button
                 type="button"
                 onClick={() => setViewMode('products')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   viewMode === 'products'
                     ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] shadow-xs dark:shadow-none'
                     : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
@@ -379,7 +384,7 @@ export default function DashboardPage() {
               >
                 <QrCode className="w-3.5 h-3.5 text-[#10b981]" />
                 <span>Kart Envanteri</span>
-                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
+                <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
                   {metrics.total_products.toLocaleString('tr-TR')}
                 </span>
               </button>
@@ -387,7 +392,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setViewMode('businesses')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   viewMode === 'businesses'
                     ? 'bg-white dark:bg-[#18181b] text-[#1d1d1f] dark:text-[#fafafa] shadow-xs dark:shadow-none'
                     : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
@@ -395,7 +400,7 @@ export default function DashboardPage() {
               >
                 <Building2 className="w-3.5 h-3.5 text-[#10b981]" />
                 <span>İşletmeler</span>
-                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
+                <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
                   {businesses.length.toLocaleString('tr-TR')}
                 </span>
               </button>
@@ -403,8 +408,8 @@ export default function DashboardPage() {
 
             <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 hidden sm:block">
               {viewMode === 'products'
-                ? 'Sunucu tabanlı sayfalama (25 kayıt / sayfa) · Durum & Kart Türü filtreleri'
-                : 'İşletme bazlı kart türleri, müşteri paneli linki ve toplu güncelleme'}
+                ? 'Koda tıklayarak yönlendirme linkini kopyalayabilirsiniz'
+                : 'Müşteri paneli (/b/token), WhatsApp raporu ve anlık link düzenleme'}
             </div>
           </div>
 

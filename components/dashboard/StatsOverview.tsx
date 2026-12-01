@@ -25,8 +25,6 @@ import {
   ChevronDown,
   ChevronUp,
   TrendingUp,
-  ShieldBan,
-  Layers,
 } from 'lucide-react'
 
 interface StatsOverviewProps {
@@ -70,7 +68,10 @@ function buildLastSevenDaysSkeleton(): DailyScanPoint[] {
 
 function parseCardTypeBreakdown(row: Record<string, unknown>): CardTypeBreakdown {
   const breakdown = createEmptyCardTypeBreakdown()
-  const jsonObj = row.card_type_breakdown as Record<string, unknown> | null | undefined
+  const jsonObj = row.card_type_breakdown as
+    | Record<string, unknown>
+    | null
+    | undefined
 
   if (jsonObj && typeof jsonObj === 'object') {
     for (const ct of ALL_CARD_TYPES) {
@@ -102,20 +103,19 @@ const StatsOverview = React.memo(function StatsOverview({
     buildLastSevenDaysSkeleton()
   )
   const [recentScans, setRecentScans] = useState<ScanEvent[]>([])
-  const [showLiveFeed, setShowLiveFeed] = useState(false)
+  const [analyticsOpen, setAnalyticsOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [hoveredDay, setHoveredDay] = useState<string | null>(null)
 
   const loadMetrics = useCallback(async () => {
     try {
-      // 1. Primary path: single lightweight PostgreSQL RPC get_dashboard_metrics()
       const rpcRes = await supabase.rpc('get_dashboard_metrics')
       let resolvedMetrics: DashboardMetrics | null = null
 
       if (!rpcRes.error && rpcRes.data) {
-        const row = (Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data) as
-          | Record<string, unknown>
-          | undefined
+        const row = (
+          Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data
+        ) as Record<string, unknown> | undefined
         if (row && typeof row.total_products !== 'undefined') {
           const hasV2Breakdown =
             typeof row.card_type_breakdown !== 'undefined' ||
@@ -125,7 +125,6 @@ const StatsOverview = React.memo(function StatsOverview({
           if (hasV2Breakdown) {
             breakdown = parseCardTypeBreakdown(row)
           } else {
-            // Legacy v1 RPC fallback: fetch card_type counts via head-only queries
             const typeCounts = await Promise.all(
               ALL_CARD_TYPES.map((ct) =>
                 supabase
@@ -159,7 +158,6 @@ const StatsOverview = React.memo(function StatsOverview({
         }
       }
 
-      // 2. Fallback: head-only count queries (zero rows transferred)
       if (!resolvedMetrics) {
         const [
           totalProdRes,
@@ -171,7 +169,9 @@ const StatsOverview = React.memo(function StatsOverview({
           nfcScanRes,
           ...typeCountRes
         ] = await Promise.all([
-          supabase.from('products').select('id', { count: 'exact', head: true }),
+          supabase
+            .from('products')
+            .select('id', { count: 'exact', head: true }),
           supabase
             .from('products')
             .select('id', { count: 'exact', head: true })
@@ -184,7 +184,9 @@ const StatsOverview = React.memo(function StatsOverview({
             .from('products')
             .select('id', { count: 'exact', head: true })
             .eq('status', 'disabled'),
-          supabase.from('scan_events').select('id', { count: 'exact', head: true }),
+          supabase
+            .from('scan_events')
+            .select('id', { count: 'exact', head: true }),
           supabase
             .from('scan_events')
             .select('id', { count: 'exact', head: true })
@@ -238,7 +240,11 @@ const StatsOverview = React.memo(function StatsOverview({
         days_back: 7,
       })
 
-      if (!dailyRpc.error && Array.isArray(dailyRpc.data) && dailyRpc.data.length > 0) {
+      if (
+        !dailyRpc.error &&
+        Array.isArray(dailyRpc.data) &&
+        dailyRpc.data.length > 0
+      ) {
         const mapped: DailyScanPoint[] = dailyRpc.data.map(
           (row: {
             scan_date: string
@@ -278,7 +284,10 @@ const StatsOverview = React.memo(function StatsOverview({
           const map = new Map<string, DailyScanPoint>(
             skeleton.map((day) => [day.date, { ...day }])
           )
-          for (const ev of recentWindow as { source: string; created_at: string }[]) {
+          for (const ev of recentWindow as {
+            source: string
+            created_at: string
+          }[]) {
             const key = ev.created_at.slice(0, 10)
             const bucket = map.get(key)
             if (bucket) {
@@ -292,7 +301,6 @@ const StatsOverview = React.memo(function StatsOverview({
         }
       }
 
-      // Recent 10 live scans (graceful query including card_type)
       const { data: recentData, error: recentErr } = await supabase
         .from('scan_events')
         .select(
@@ -383,9 +391,15 @@ const StatsOverview = React.memo(function StatsOverview({
         0,
         metrics.disabled_products + (optimisticDelta.disabled_products ?? 0)
       ),
-      total_scans: Math.max(0, metrics.total_scans + (optimisticDelta.total_scans ?? 0)),
+      total_scans: Math.max(
+        0,
+        metrics.total_scans + (optimisticDelta.total_scans ?? 0)
+      ),
       qr_scans: Math.max(0, metrics.qr_scans + (optimisticDelta.qr_scans ?? 0)),
-      nfc_scans: Math.max(0, metrics.nfc_scans + (optimisticDelta.nfc_scans ?? 0)),
+      nfc_scans: Math.max(
+        0,
+        metrics.nfc_scans + (optimisticDelta.nfc_scans ?? 0)
+      ),
       card_type_breakdown: metrics.card_type_breakdown,
     }
   }, [metrics, optimisticDelta])
@@ -420,405 +434,329 @@ const StatsOverview = React.memo(function StatsOverview({
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 h-[116px] animate-pulse flex flex-col justify-between"
+              className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-xl px-3.5 py-2.5 h-[66px] animate-pulse flex items-center justify-between"
             >
-              <div className="flex items-center justify-between">
-                <div className="h-3.5 w-24 rounded bg-black/[0.08] dark:bg-zinc-800" />
-                <div className="w-10 h-10 rounded-xl bg-black/[0.06] dark:bg-zinc-800" />
+              <div className="space-y-1.5">
+                <div className="h-3 w-16 rounded bg-black/[0.08] dark:bg-zinc-800" />
+                <div className="h-5 w-12 rounded bg-black/[0.08] dark:bg-zinc-800" />
               </div>
-              <div className="h-7 w-16 rounded bg-black/[0.08] dark:bg-zinc-800" />
+              <div className="w-8 h-8 rounded-lg bg-black/[0.06] dark:bg-zinc-800" />
             </div>
           ))}
         </div>
-        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 h-16 animate-pulse" />
-        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-5 h-44 animate-pulse" />
+        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-xl h-9 animate-pulse" />
       </div>
     )
   }
 
   return (
-    <div className="space-y-4">
-      {/* 4-Column Responsive KPI Grid */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div className="space-y-2.5">
+      {/* Unified Compact 4-Column KPI Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* 1. Toplam Stok */}
         <button
           type="button"
           onClick={() => onSelectStatus?.('all')}
-          className="text-left bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2 shadow-xs dark:shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-black/[0.15] dark:hover:border-zinc-700 cursor-pointer"
+          className="text-left bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 hover:border-black/[0.18] dark:hover:border-zinc-700 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-2xs dark:shadow-none transition-colors cursor-pointer"
         >
-          <div className="flex items-start justify-between gap-2 w-full">
-            <div className="space-y-1">
-              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[#6e6e73] dark:text-zinc-400">
                 Toplam Stok
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] font-mono tabular-nums">
-                {effectiveMetrics.total_products.toLocaleString('tr-TR')}
-              </p>
+              </span>
+              <span className="text-[10px] font-mono font-semibold text-[#10b981] bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.2 rounded">
+                %{activationRate}
+              </span>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-[#f5f5f7] dark:bg-zinc-800/80 border border-black/[0.08] dark:border-zinc-700/60 flex items-center justify-center text-[#1d1d1f] dark:text-zinc-300 shrink-0">
-              <Package className="w-5 h-5" />
-            </div>
+            <p className="text-xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] font-mono tabular-nums leading-tight mt-0.5">
+              {effectiveMetrics.total_products.toLocaleString('tr-TR')}
+            </p>
           </div>
-          <div className="flex items-center justify-between text-[11px] text-[#6e6e73] dark:text-zinc-500">
-            <span>Aktiflik Oranı</span>
-            <span className="font-mono font-semibold text-[#10b981]">
-              %{activationRate}
-            </span>
+          <div className="w-8 h-8 rounded-lg bg-[#f5f5f7] dark:bg-zinc-800/80 border border-black/[0.06] dark:border-zinc-700/60 flex items-center justify-center text-[#1d1d1f] dark:text-zinc-300 shrink-0">
+            <Package className="w-4 h-4" />
           </div>
         </button>
 
+        {/* 2. Aktif */}
         <button
           type="button"
           onClick={() => onSelectStatus?.('active')}
-          className="text-left bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2 shadow-xs dark:shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-300/70 dark:hover:border-emerald-500/35 cursor-pointer"
+          className="text-left bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 hover:border-emerald-300/80 dark:hover:border-emerald-500/35 rounded-xl px-3.5 py-2.5 flex flex-col justify-center gap-1.5 shadow-2xs dark:shadow-none transition-colors cursor-pointer"
         >
-          <div className="flex items-start justify-between gap-2 w-full">
-            <div className="space-y-1">
-              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
-                Aktif Kartlar
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#10b981] font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <div className="min-w-0">
+              <span className="text-[11px] font-medium text-[#6e6e73] dark:text-zinc-400 block">
+                Aktif
+              </span>
+              <p className="text-xl font-bold tracking-tight text-[#10b981] font-mono tabular-nums leading-tight mt-0.5">
                 {effectiveMetrics.active_products.toLocaleString('tr-TR')}
               </p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center justify-center text-[#10b981] shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 flex items-center justify-center text-[#10b981] shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-zinc-800 overflow-hidden">
+          <div className="h-1 w-full rounded-full bg-black/[0.06] dark:bg-zinc-800 overflow-hidden">
             <div
-              className="h-full bg-[#10b981] transition-all duration-500 rounded-full"
+              className="h-full bg-[#10b981] rounded-full transition-all duration-500"
               style={{ width: `${activationRate}%` }}
             />
           </div>
         </button>
 
+        {/* 3. Boşta */}
         <button
           type="button"
           onClick={() => onSelectStatus?.('unassigned')}
-          className="text-left bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2 shadow-xs dark:shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300/70 dark:hover:border-amber-500/35 cursor-pointer"
+          className="text-left bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 hover:border-amber-300/80 dark:hover:border-amber-500/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-2xs dark:shadow-none transition-colors cursor-pointer"
         >
-          <div className="flex items-start justify-between gap-2 w-full">
-            <div className="space-y-1">
-              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
-                Boşta Stok
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#f59e0b] font-mono tabular-nums">
-                {effectiveMetrics.unassigned_products.toLocaleString('tr-TR')}
-              </p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[#6e6e73] dark:text-zinc-400">
+                Boşta
+              </span>
+              {effectiveMetrics.disabled_products > 0 && (
+                <span className="text-[10px] font-mono text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 px-1.5 py-0.2 rounded">
+                  {effectiveMetrics.disabled_products} pasif
+                </span>
+              )}
             </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-[#f59e0b]/10 border border-amber-200 dark:border-[#f59e0b]/25 flex items-center justify-center text-[#f59e0b] shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
+            <p className="text-xl font-bold tracking-tight text-[#f59e0b] font-mono tabular-nums leading-tight mt-0.5">
+              {effectiveMetrics.unassigned_products.toLocaleString('tr-TR')}
+            </p>
           </div>
-          <div className="flex items-center justify-between text-[11px] text-[#6e6e73] dark:text-zinc-500">
-            <span className="inline-flex items-center gap-1">
-              <ShieldBan className="w-3 h-3 text-rose-500" />
-              Pasif Kart
-            </span>
-            <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
-              {effectiveMetrics.disabled_products.toLocaleString('tr-TR')}
-            </span>
+          <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-[#f59e0b]/10 border border-amber-200/80 dark:border-[#f59e0b]/25 flex items-center justify-center text-[#f59e0b] shrink-0">
+            <Clock className="w-4 h-4" />
           </div>
         </button>
 
-        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 shadow-xs dark:shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:hover:border-zinc-700">
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs text-[#6e6e73] dark:text-zinc-400 font-medium">
+        {/* 4. Toplam Okutma with Inline QR % / NFC % Split Bar */}
+        <div className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-xl px-3.5 py-2.5 flex flex-col justify-center gap-1.5 shadow-2xs dark:shadow-none">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-[11px] font-medium text-[#6e6e73] dark:text-zinc-400 block">
                 Toplam Okutma
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] font-mono tabular-nums">
-                {effectiveMetrics.total_scans.toLocaleString('tr-TR')}
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center justify-center text-[#10b981] shrink-0">
-              <BarChart3 className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#6e6e73] dark:text-zinc-400">
-              <span className="inline-flex items-center gap-1 text-[#10b981]">
-                <QrCode className="w-3 h-3" />
-                QR: {effectiveMetrics.qr_scans.toLocaleString('tr-TR')}
-                {sourceBreakdown.hasData && (
-                  <span className="opacity-75">({sourceBreakdown.qrPct}%)</span>
-                )}
               </span>
-              <span className="inline-flex items-center gap-1 text-[#f59e0b]">
-                <Wifi className="w-3 h-3" />
-                NFC: {effectiveMetrics.nfc_scans.toLocaleString('tr-TR')}
-                {sourceBreakdown.hasData && (
-                  <span className="opacity-75">({sourceBreakdown.nfcPct}%)</span>
-                )}
-              </span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-zinc-800 overflow-hidden flex">
-              {sourceBreakdown.hasData ? (
-                <>
-                  <div
-                    className="h-full bg-[#10b981] transition-all duration-500"
-                    style={{ width: `${sourceBreakdown.qrPct}%` }}
-                  />
-                  <div
-                    className="h-full bg-[#f59e0b] transition-all duration-500"
-                    style={{ width: `${sourceBreakdown.nfcPct}%` }}
-                  />
-                </>
-              ) : (
-                <div className="h-full w-full bg-black/[0.06] dark:bg-zinc-800" />
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Card Type Distribution Pills */}
-      <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl px-4 py-3.5 shadow-xs dark:shadow-none flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
-          <Layers className="w-4 h-4 text-[#10b981]" />
-          <span>Kart Türü Dağılımı</span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onSelectCardType?.('all')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-              activeCardTypeFilter === 'all'
-                ? 'bg-[#1d1d1f] dark:bg-[#fafafa] text-white dark:text-[#09090b] border-transparent shadow-xs'
-                : 'bg-[#f5f5f7] dark:bg-[#09090b] text-[#6e6e73] dark:text-zinc-400 border-black/[0.08] dark:border-zinc-800 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
-            }`}
-          >
-            <span>Tümü</span>
-            <span className="font-mono text-[11px] opacity-80">
-              {effectiveMetrics.total_products.toLocaleString('tr-TR')}
-            </span>
-          </button>
-
-          {ALL_CARD_TYPES.map((ct) => {
-            const meta = CARD_TYPE_META[ct]
-            const count = effectiveMetrics.card_type_breakdown[ct] ?? 0
-            const isSelected = activeCardTypeFilter === ct
-            return (
-              <button
-                key={ct}
-                type="button"
-                onClick={() => onSelectCardType?.(isSelected ? 'all' : ct)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                  isSelected
-                    ? `${meta.pillActiveClass} shadow-xs`
-                    : `${meta.badgeClass} hover:opacity-90`
-                }`}
-              >
-                <CardTypeIcon cardType={ct} className="w-3.5 h-3.5 shrink-0" />
-                <span>{meta.shortLabel}</span>
-                <span className="font-mono text-[11px] px-1.5 py-0.2 rounded-full bg-black/[0.06] dark:bg-white/[0.1]">
-                  {count.toLocaleString('tr-TR')}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* Lightweight 7-Day QR vs NFC Activity Bar Breakdown + Collapsible Live Feed */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-xs dark:shadow-none flex flex-col justify-between gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-[#10b981] flex items-center justify-center">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <div>
-                <h2 className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
-                  Son 7 Gün QR / NFC Aktivitesi
-                </h2>
-                <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400">
-                  Toplam{' '}
-                  <span className="font-mono font-semibold text-[#1d1d1f] dark:text-zinc-200">
-                    {sevenDaySummary.total.toLocaleString('tr-TR')}
-                  </span>{' '}
-                  okutma
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <p className="text-xl font-bold tracking-tight text-[#1d1d1f] dark:text-[#fafafa] font-mono tabular-nums leading-tight">
+                  {effectiveMetrics.total_scans.toLocaleString('tr-TR')}
                 </p>
+                <span className="text-[10px] font-mono tabular-nums text-[#6e6e73] dark:text-zinc-400 truncate">
+                  <span className="text-[#10b981] font-semibold">
+                    QR {sourceBreakdown.hasData ? `${sourceBreakdown.qrPct}%` : '0%'}
+                  </span>
+                  {' / '}
+                  <span className="text-[#f59e0b] font-semibold">
+                    NFC {sourceBreakdown.hasData ? `${sourceBreakdown.nfcPct}%` : '0%'}
+                  </span>
+                </span>
               </div>
             </div>
-
-            <div className="flex items-center gap-3 text-[11px] font-mono">
-              <span className="inline-flex items-center gap-1.5 text-[#6e6e73] dark:text-zinc-300">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#10b981]" />
-                QR ({sevenDaySummary.qr})
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[#6e6e73] dark:text-zinc-300">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#f59e0b]" />
-                NFC ({sevenDaySummary.nfc})
-              </span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 flex items-center justify-center text-[#10b981] shrink-0">
+              <BarChart3 className="w-4 h-4" />
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 items-end h-28 pt-3">
-            {dailyScans.map((day) => {
-              const totalHeightPct =
-                day.total > 0
-                  ? Math.max(12, Math.round((day.total / sevenDaySummary.maxTotal) * 100))
-                  : 6
-              const qrSharePct = day.total > 0 ? Math.round((day.qr / day.total) * 100) : 0
-              const nfcSharePct =
-                day.total > 0 ? Math.round((day.nfc / day.total) * 100) : 0
-              const otherSharePct = Math.max(0, 100 - qrSharePct - nfcSharePct)
-              const isHovered = hoveredDay === day.date
-
-              return (
+          <div className="h-1 w-full rounded-full bg-black/[0.06] dark:bg-zinc-800 overflow-hidden flex">
+            {sourceBreakdown.hasData ? (
+              <>
                 <div
-                  key={day.date}
-                  onMouseEnter={() => setHoveredDay(day.date)}
-                  onMouseLeave={() => setHoveredDay(null)}
-                  className="relative flex flex-col items-center gap-1.5 h-full justify-end group"
-                >
-                  {isHovered && (
-                    <div className="absolute -top-9 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap bg-[#1d1d1f] dark:bg-zinc-950 text-white text-[10px] font-mono px-2 py-1 rounded-lg shadow-lg border border-white/10 pointer-events-none">
-                      {day.label}: QR {day.qr} · NFC {day.nfc}
-                      {day.unknown > 0 ? ` · Diğer ${day.unknown}` : ''}
-                    </div>
-                  )}
+                  className="h-full bg-[#10b981] transition-all duration-500"
+                  style={{ width: `${sourceBreakdown.qrPct}%` }}
+                />
+                <div
+                  className="h-full bg-[#f59e0b] transition-all duration-500"
+                  style={{ width: `${sourceBreakdown.nfcPct}%` }}
+                />
+              </>
+            ) : (
+              <div className="h-full w-full bg-black/[0.06] dark:bg-zinc-800" />
+            )}
+          </div>
+        </div>
+      </section>
 
-                  <span className="text-[10px] font-mono tabular-nums text-[#6e6e73] dark:text-zinc-400">
-                    {day.total > 0 ? day.total : '·'}
+      {/* Collapsible Analytics & Live Scan Feed Accordion (Collapsed by default so table stays above the fold) */}
+      <section className="bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-xl overflow-hidden shadow-2xs dark:shadow-none">
+        <button
+          type="button"
+          onClick={() => setAnalyticsOpen((v) => !v)}
+          className="w-full px-3.5 py-2 flex items-center justify-between gap-3 text-left hover:bg-[#f5f5f7]/70 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+            <span className="w-2 h-2 rounded-full bg-[#10b981] animate-pulse shrink-0" />
+            <span className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+              Analitik &amp; Canlı Akış
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-2 text-[11px] font-mono text-[#6e6e73] dark:text-zinc-400 border-l border-black/[0.08] dark:border-zinc-800 pl-2">
+              <span>7 Gün: {sevenDaySummary.total.toLocaleString('tr-TR')}</span>
+              <span className="text-[#10b981]">QR {sevenDaySummary.qr}</span>
+              <span className="text-[#f59e0b]">NFC {sevenDaySummary.nfc}</span>
+              <span className="hidden md:inline">
+                • Son {recentScans.length} okutma
+              </span>
+            </span>
+          </div>
+
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10b981] shrink-0">
+            <span>{analyticsOpen ? 'Gizle' : 'Göster'}</span>
+            {analyticsOpen ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </span>
+        </button>
+
+        {analyticsOpen && (
+          <div className="border-t border-black/[0.06] dark:border-zinc-800 p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[#f5f5f7]/40 dark:bg-[#09090b]/40">
+            {/* Left (7 cols): 7-Day Activity Bars + Compact Card Type Distribution */}
+            <div className="lg:col-span-7 bg-white dark:bg-[#18181b] border border-black/[0.06] dark:border-zinc-800 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-3.5 h-3.5 text-[#10b981]" />
+                  <h3 className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+                    Son 7 Gün QR / NFC Aktivitesi
+                  </h3>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-mono">
+                  <span className="inline-flex items-center gap-1 text-[#6e6e73] dark:text-zinc-300">
+                    <span className="w-2 h-2 rounded-xs bg-[#10b981]" />
+                    QR ({sevenDaySummary.qr})
                   </span>
-
-                  <div className="w-full max-w-[34px] h-16 bg-[#f5f5f7] dark:bg-zinc-900 rounded-lg overflow-hidden flex flex-col justify-end border border-black/[0.05] dark:border-zinc-800/80">
-                    {day.total > 0 ? (
-                      <div
-                        className="w-full flex flex-col justify-end transition-all duration-300"
-                        style={{ height: `${totalHeightPct}%` }}
-                      >
-                        {otherSharePct > 0 && (
-                          <div
-                            className="w-full bg-zinc-400/70 dark:bg-zinc-500"
-                            style={{ height: `${otherSharePct}%` }}
-                          />
-                        )}
-                        {nfcSharePct > 0 && (
-                          <div
-                            className="w-full bg-[#f59e0b]"
-                            style={{ height: `${nfcSharePct}%` }}
-                          />
-                        )}
-                        {qrSharePct > 0 && (
-                          <div
-                            className="w-full bg-[#10b981]"
-                            style={{ height: `${qrSharePct}%` }}
-                          />
-                        )}
-                      </div>
-                    ) : (
-                      <div className="w-full h-1 bg-black/[0.06] dark:bg-zinc-800" />
-                    )}
-                  </div>
-
-                  <span className="text-[10px] text-[#6e6e73] dark:text-zinc-500 font-medium truncate max-w-full">
-                    {day.label}
+                  <span className="inline-flex items-center gap-1 text-[#6e6e73] dark:text-zinc-300">
+                    <span className="w-2 h-2 rounded-xs bg-[#f59e0b]" />
+                    NFC ({sevenDaySummary.nfc})
                   </span>
                 </div>
-              )
-            })}
-          </div>
-        </div>
+              </div>
 
-        {/* Collapsible Live Scan Feed ("Son 10 Canlı Okutma") */}
-        <div className="lg:col-span-5 bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs dark:shadow-none flex flex-col">
-          <button
-            type="button"
-            onClick={() => setShowLiveFeed((v) => !v)}
-            className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-[#f5f5f7]/60 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-[#10b981] animate-pulse" />
-              <Activity className="w-4 h-4 text-[#10b981]" />
-              <span className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
-                Son 10 Canlı Okutma
-              </span>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400">
-                {recentScans.length}
-              </span>
-            </div>
-            {showLiveFeed ? (
-              <ChevronUp className="w-4 h-4 text-[#6e6e73] dark:text-zinc-400" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-[#6e6e73] dark:text-zinc-400" />
-            )}
-          </button>
+              <div className="grid grid-cols-7 gap-2 items-end h-24 pt-2">
+                {dailyScans.map((day) => {
+                  const totalHeightPct =
+                    day.total > 0
+                      ? Math.max(
+                          12,
+                          Math.round(
+                            (day.total / sevenDaySummary.maxTotal) * 100
+                          )
+                        )
+                      : 6
+                  const qrSharePct =
+                    day.total > 0 ? Math.round((day.qr / day.total) * 100) : 0
+                  const nfcSharePct =
+                    day.total > 0 ? Math.round((day.nfc / day.total) * 100) : 0
+                  const otherSharePct = Math.max(
+                    0,
+                    100 - qrSharePct - nfcSharePct
+                  )
+                  const isHovered = hoveredDay === day.date
 
-          {!showLiveFeed && recentScans.length > 0 && (
-            <div className="px-4 sm:px-5 pb-4 pt-1 space-y-2">
-              {recentScans.slice(0, 3).map((ev) => {
-                const evProd = ev.products
-                const evBiz = evProd?.businesses
-                  ? Array.isArray(evProd.businesses)
-                    ? evProd.businesses[0]
-                    : evProd.businesses
-                  : null
-                return (
-                  <div
-                    key={ev.id}
-                    className="flex items-center justify-between gap-2 text-xs bg-[#f5f5f7]/70 dark:bg-[#09090b]/70 border border-black/[0.05] dark:border-zinc-800/80 rounded-xl px-3 py-2"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa] shrink-0">
-                        {evProd?.display_code || 'QR-????'}
-                      </span>
-                      {evProd?.card_type && (
-                        <CardTypeBadge cardType={evProd.card_type} short />
+                  return (
+                    <div
+                      key={day.date}
+                      onMouseEnter={() => setHoveredDay(day.date)}
+                      onMouseLeave={() => setHoveredDay(null)}
+                      className="relative flex flex-col items-center gap-1 h-full justify-end"
+                    >
+                      {isHovered && (
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap bg-[#1d1d1f] dark:bg-zinc-950 text-white text-[10px] font-mono px-2 py-0.5 rounded-md shadow-lg border border-white/10 pointer-events-none">
+                          {day.label}: QR {day.qr} · NFC {day.nfc}
+                        </div>
                       )}
-                      <span className="text-[#6e6e73] dark:text-zinc-400 truncate">
-                        {evBiz?.business_name || 'Tanımsız İşletme'}
+                      <span className="text-[10px] font-mono tabular-nums text-[#6e6e73] dark:text-zinc-400">
+                        {day.total > 0 ? day.total : '·'}
+                      </span>
+                      <div className="w-full max-w-[28px] h-14 bg-[#f5f5f7] dark:bg-zinc-900 rounded-md overflow-hidden flex flex-col justify-end border border-black/[0.05] dark:border-zinc-800/80">
+                        {day.total > 0 ? (
+                          <div
+                            className="w-full flex flex-col justify-end transition-all duration-300"
+                            style={{ height: `${totalHeightPct}%` }}
+                          >
+                            {otherSharePct > 0 && (
+                              <div
+                                className="w-full bg-zinc-400/70 dark:bg-zinc-500"
+                                style={{ height: `${otherSharePct}%` }}
+                              />
+                            )}
+                            {nfcSharePct > 0 && (
+                              <div
+                                className="w-full bg-[#f59e0b]"
+                                style={{ height: `${nfcSharePct}%` }}
+                              />
+                            )}
+                            {qrSharePct > 0 && (
+                              <div
+                                className="w-full bg-[#10b981]"
+                                style={{ height: `${qrSharePct}%` }}
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <div className="w-full h-1 bg-black/[0.06] dark:bg-zinc-800" />
+                        )}
+                      </div>
+                      <span className="text-[10px] text-[#6e6e73] dark:text-zinc-500 font-medium truncate max-w-full">
+                        {day.label}
                       </span>
                     </div>
-                    <span
-                      className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border ${
-                        ev.source === 'nfc'
-                          ? 'bg-amber-50 dark:bg-[#f59e0b]/10 text-amber-700 dark:text-[#f59e0b] border-amber-200 dark:border-[#f59e0b]/25'
-                          : ev.source === 'qr'
-                            ? 'bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20'
-                            : 'bg-white dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-400 border-black/[0.08] dark:border-zinc-700'
+                  )
+                })}
+              </div>
+
+              {/* Compact Clickable Card Type Breakdown */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-black/[0.06] dark:border-zinc-800">
+                {ALL_CARD_TYPES.map((ct) => {
+                  const meta = CARD_TYPE_META[ct]
+                  const count = effectiveMetrics.card_type_breakdown[ct] ?? 0
+                  const isSelected = activeCardTypeFilter === ct
+                  return (
+                    <button
+                      key={ct}
+                      type="button"
+                      onClick={() => onSelectCardType?.(isSelected ? 'all' : ct)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                        isSelected
+                          ? meta.pillActiveClass
+                          : `${meta.badgeClass} hover:opacity-90`
                       }`}
                     >
-                      {ev.source.toUpperCase()}
-                    </span>
-                  </div>
-                )
-              })}
-              {recentScans.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowLiveFeed(true)}
-                  className="w-full text-[11px] font-medium text-[#10b981] hover:underline text-center pt-0.5 cursor-pointer"
-                >
-                  Tümünü göster ({recentScans.length})
-                </button>
-              )}
+                      <CardTypeIcon cardType={ct} className="w-3 h-3 shrink-0" />
+                      <span>{meta.shortLabel}</span>
+                      <span className="font-mono text-[10px] opacity-85">
+                        {count}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          )}
 
-          {!showLiveFeed && recentScans.length === 0 && (
-            <div className="px-4 pb-5 pt-2 text-center text-xs text-[#6e6e73] dark:text-zinc-500">
-              Henüz okutma kaydı bulunmuyor.
-            </div>
-          )}
+            {/* Right (5 cols): Live 10-Scan Feed */}
+            <div className="lg:col-span-5 bg-white dark:bg-[#18181b] border border-black/[0.06] dark:border-zinc-800 rounded-xl p-3.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Activity className="w-3.5 h-3.5 text-[#10b981]" />
+                  <h3 className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+                    Son 10 Canlı Okutma
+                  </h3>
+                </div>
+                <span className="text-[10px] font-mono text-[#6e6e73] dark:text-zinc-500">
+                  {recentScans.length} kayıt
+                </span>
+              </div>
 
-          {showLiveFeed && (
-            <div className="border-t border-black/[0.08] dark:border-zinc-800 px-4 sm:px-5 py-2.5 max-h-60 overflow-y-auto">
               {recentScans.length === 0 ? (
-                <p className="text-xs text-[#6e6e73] dark:text-zinc-500 py-4 text-center">
+                <div className="py-8 text-center text-xs text-[#6e6e73] dark:text-zinc-500">
                   Henüz okutma kaydı bulunmuyor.
-                </p>
+                </div>
               ) : (
-                <div className="divide-y divide-black/[0.06] dark:divide-zinc-800">
+                <div className="divide-y divide-black/[0.05] dark:divide-zinc-800/80 max-h-44 overflow-y-auto pr-1">
                   {recentScans.map((ev) => {
                     const evProd = ev.products
                     const evBiz = evProd?.businesses
@@ -829,22 +767,22 @@ const StatsOverview = React.memo(function StatsOverview({
                     return (
                       <div
                         key={ev.id}
-                        className="py-2 flex items-center justify-between gap-2 text-xs"
+                        className="py-1.5 flex items-center justify-between gap-2 text-xs"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa] shrink-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#fafafa] shrink-0 text-[11px]">
                             {evProd?.display_code || 'QR-????'}
                           </span>
                           {evProd?.card_type && (
                             <CardTypeBadge cardType={evProd.card_type} short />
                           )}
-                          <span className="text-[#6e6e73] dark:text-zinc-400 truncate">
-                            {evBiz?.business_name || 'Tanımsız İşletme'}
+                          <span className="text-[11px] text-[#6e6e73] dark:text-zinc-400 truncate">
+                            {evBiz?.business_name || 'Tanımsız'}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border ${
+                            className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${
                               ev.source === 'nfc'
                                 ? 'bg-amber-50 dark:bg-[#f59e0b]/10 text-amber-700 dark:text-[#f59e0b] border-amber-200 dark:border-[#f59e0b]/25'
                                 : ev.source === 'qr'
@@ -874,8 +812,8 @@ const StatsOverview = React.memo(function StatsOverview({
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </section>
     </div>
   )

@@ -15,13 +15,21 @@ export default function DashboardPrintPage() {
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase
-        .from('products')
-        .select('*')
-        .order('product_code', { ascending: true })
-      if (data) {
-        setProducts(data as Product[])
+      const all: Product[] = []
+      const step = 1000
+      for (let offset = 0; offset < 10000; offset += step) {
+        const { data } = await supabase
+          .from('products')
+          .select(
+            'id, product_code, display_code, nfc_type, status, business_id, activated_at, created_at'
+          )
+          .order('product_code', { ascending: true })
+          .range(offset, offset + step - 1)
+        if (!data || data.length === 0) break
+        all.push(...(data as Product[]))
+        if (data.length < step) break
       }
+      setProducts(all)
       setLoading(false)
     }
     load()

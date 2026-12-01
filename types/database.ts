@@ -34,11 +34,42 @@ export interface ScanEvent {
     product_code: string
     display_code: string
     business_id: string | null
-    businesses?: {
-      id: string
-      business_name: string
-    } | { id: string; business_name: string }[] | null
+    businesses?:
+      | {
+          id: string
+          business_name: string
+        }
+      | { id: string; business_name: string }[]
+      | null
   } | null
+}
+
+export interface DashboardMetrics {
+  total_products: number
+  active_products: number
+  unassigned_products: number
+  disabled_products: number
+  total_scans: number
+  qr_scans: number
+  nfc_scans: number
+}
+
+export interface DailyScanPoint {
+  date: string
+  label: string
+  qr: number
+  nfc: number
+  unknown: number
+  total: number
+}
+
+export interface BusinessDirectoryStat {
+  business_id: string
+  card_count: number
+  active_card_count: number
+  total_scans: number
+  qr_scans: number
+  nfc_scans: number
 }
 
 export function getProductBusiness(product: Product): Business | null {

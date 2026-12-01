@@ -16,6 +16,7 @@ import {
   AlertCircle,
   LayoutGrid,
   Square,
+  StopCircle,
 } from 'lucide-react'
 
 interface PrintExportModalProps {
@@ -24,6 +25,7 @@ interface PrintExportModalProps {
   products: Product[]
   selectedProductIds?: string[]
   standalone?: boolean
+  loadingProducts?: boolean
 }
 
 const MM_TO_PT = 72 / 25.4
@@ -33,6 +35,7 @@ const SINGLE_PAGE_MM = TRIM_MM + BLEED_MM * 2 // 100mm x 100mm
 const A3_WIDTH_MM = 297
 const A3_HEIGHT_MM = 420
 const CANVAS_PX = 640
+const MICRO_BATCH_SIZE = 10
 
 // Pre-calibrated defaults matching template-card.png center QR box (relative to 96x96mm trim)
 const DEFAULT_CALIBRATION = {
@@ -43,6 +46,46 @@ const DEFAULT_CALIBRATION = {
 
 type LayoutMode = 'single' | 'a3'
 type ScopeMode = 'all' | 'selected' | 'range'
+
+function yieldToMainThread(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => setTimeout(resolve, 0))
+    } else {
+      setTimeout(resolve, 0)
+    }
+  })
+}
+
+async function renderQrPngBytes(
+  canvas: HTMLCanvasElement,
+  url: string,
+  sizePx = 1200
+): Promise<Uint8Array> {
+  await QRCode.toCanvas(canvas, url, {
+    errorCorrectionLevel: 'H',
+    margin: 1,
+    width: sizePx,
+    color: {
+      dark: '#000000',
+      light: '#ffffff',
+    },
+  })
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/png')
+  )
+
+  if (blob) {
+    const buffer = await blob.arrayBuffer()
+    return new Uint8Array(buffer)
+  }
+
+  // Fallback for environments where toBlob returns null
+  const dataUrl = canvas.toDataURL('image/png')
+  const base64 = dataUrl.split(',')[1]
+  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+}
 
 function drawCropMarks(
   page: ReturnType<PDFDocument['addPage']>,
@@ -121,6 +164,7 @@ export default function PrintExportModal({
   products,
   selectedProductIds = [],
   standalone = false,
+  loadingProducts = false,
 }: PrintExportModalProps) {
   const sortedProducts = useMemo(() => {
     return [...products].sort((a, b) =>
@@ -159,6 +203,7 @@ export default function PrintExportModal({
 
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const [pdfProgress, setPdfProgress] = useState<string | null>(null)
+  const [pdfProgressPct, setPdfProgressPct] = useState<number>(0)
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error'
     message: string
@@ -166,11 +211,15 @@ export default function PrintExportModal({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const templateImgRef = useRef<HTMLImageElement | null>(null)
+  const cancelExportRef = useRef<boolean>(false)
   const [templateLoaded, setTemplateLoaded] = useState(false)
 
   useEffect(() => {
     if (isOpen) {
       setFeedback(null)
+      setPdfProgress(null)
+      setPdfProgressPct(0)
+      cancelExportRef.current = false
       if (selectedProductIds.length > 0) {
         setScopeMode('selected')
       } else if (scopeMode === 'selected') {
@@ -272,7 +321,7 @@ export default function PrintExportModal({
       ctx.fillRect(boxX, boxY, boxSize, boxSize)
 
       // 3. Generate and draw high-res QR code centered inside white box
-      const redirectUrl = `https://nfcpatch.link/r/${previewProduct.product_code}`
+      const redirectUrl = `https://nfcpatch.link/r/${previewProduct.product_code}?s=qr`
 
       try {
         const qrDataUrl = await QRCode.toDataURL(redirectUrl, {
@@ -311,7 +360,12 @@ export default function PrintExportModal({
           // 4. Safe-zone serial number (>= 6mm from page edge, >= 4mm inside trim)
           const serialX = (BLEED_MM + TRIM_MM - 15) * pxPerMm
           const serialY = (BLEED_MM + TRIM_MM - 5.5) * pxPerMm
-          const fontSizePx = Math.max(10, Math.round(6 * MM_TO_PT * (CANVAS_PX / (SINGLE_PAGE_MM * MM_TO_PT))))
+          const fontSizePx = Math.max(
+            10,
+            Math.round(
+              6 * MM_TO_PT * (CANVAS_PX / (SINGLE_PAGE_MM * MM_TO_PT))
+            )
+          )
 
           ctx.font = `${fontSizePx}px Helvetica, Arial, sans-serif`
           ctx.fillStyle = '#27272a'
@@ -360,6 +414,11 @@ export default function PrintExportModal({
     return `${startCode || '0001'}-${endCode || '0100'}`
   }
 
+  function handleCancelExport() {
+    cancelExportRef.current = true
+    setPdfProgress('İşlem iptal ediliyor...')
+  }
+
   async function handleExportPdf() {
     if (filteredProducts.length === 0) {
       setFeedback({
@@ -369,9 +428,14 @@ export default function PrintExportModal({
       return
     }
 
+    cancelExportRef.current = false
     setGeneratingPdf(true)
     setFeedback(null)
+    setPdfProgressPct(0)
     setPdfProgress('Kart şablonu yükleniyor...')
+
+    // Single reusable offscreen canvas to prevent DOM/GPU memory spikes across 100–500 cards
+    const offscreenCanvas = document.createElement('canvas')
 
     try {
       const templateRes = await fetch('/template-card.png')
@@ -393,88 +457,102 @@ export default function PrintExportModal({
         ? await pdfDoc.embedPng(templateBytes)
         : await pdfDoc.embedJpg(templateBytes)
 
-      const siteUrl = 'https://nfcpatch.link'
+      const siteUrl = (
+        process.env.NEXT_PUBLIC_SITE_URL || 'https://nfcpatch.link'
+      ).replace(/\/$/, '')
       const trimSizePt = TRIM_MM * MM_TO_PT
       const bleedPt = BLEED_MM * MM_TO_PT
       const boxWidthPt = qrBoxSizeMm * MM_TO_PT
       const boxHeightPt = qrBoxSizeMm * MM_TO_PT
+      const totalCards = filteredProducts.length
+
+      // Use crisp 300+ DPI QR resolution; step down slightly only for huge 300+ batches to keep PDF size & RAM safe
+      const qrPixelSize = totalCards > 250 ? 900 : 1200
+      let processedCards = 0
 
       if (layoutMode === 'single') {
-        // 100mm x 100mm page (96x96mm trim + 2mm bleed on each side)
         const pageSizePt = SINGLE_PAGE_MM * MM_TO_PT
         const boxXPt = (BLEED_MM + xOffsetMm) * MM_TO_PT
         const boxYPt =
           pageSizePt - (BLEED_MM + yOffsetMm + qrBoxSizeMm) * MM_TO_PT
 
-        for (let i = 0; i < filteredProducts.length; i++) {
-          const prod = filteredProducts[i]
+        for (
+          let batchStart = 0;
+          batchStart < totalCards;
+          batchStart += MICRO_BATCH_SIZE
+        ) {
+          if (cancelExportRef.current) {
+            throw new Error('PDF oluşturma kullanıcı tarafından iptal edildi.')
+          }
+
+          const batchEnd = Math.min(batchStart + MICRO_BATCH_SIZE, totalCards)
+
+          for (let i = batchStart; i < batchEnd; i++) {
+            if (cancelExportRef.current) {
+              throw new Error('PDF oluşturma kullanıcı tarafından iptal edildi.')
+            }
+
+            const prod = filteredProducts[i]
+            const page = pdfDoc.addPage([pageSizePt, pageSizePt])
+
+            page.drawImage(embeddedTemplate, {
+              x: 0,
+              y: 0,
+              width: pageSizePt,
+              height: pageSizePt,
+            })
+
+            page.drawRectangle({
+              x: boxXPt,
+              y: boxYPt,
+              width: boxWidthPt,
+              height: boxHeightPt,
+              color: rgb(1, 1, 1),
+            })
+
+            const targetUrl = `${siteUrl}/r/${prod.product_code}?s=qr`
+            const qrBytes = await renderQrPngBytes(
+              offscreenCanvas,
+              targetUrl,
+              qrPixelSize
+            )
+            const embeddedQr = await pdfDoc.embedPng(qrBytes)
+
+            page.drawImage(embeddedQr, {
+              x: boxXPt,
+              y: boxYPt,
+              width: boxWidthPt,
+              height: boxHeightPt,
+            })
+
+            page.drawText(prod.display_code, {
+              x: (BLEED_MM + TRIM_MM - 15) * MM_TO_PT,
+              y: (BLEED_MM + 5) * MM_TO_PT,
+              size: 6,
+              font: helveticaFont,
+              color: rgb(0.15, 0.15, 0.16),
+            })
+
+            drawCropMarks(
+              page,
+              bleedPt,
+              bleedPt,
+              trimSizePt,
+              trimSizePt,
+              1.6 * MM_TO_PT,
+              0.3 * MM_TO_PT
+            )
+
+            processedCards += 1
+          }
+
+          const pct = Math.min(95, Math.round((processedCards / totalCards) * 95))
+          setPdfProgressPct(pct)
           setPdfProgress(
-            `Tekli PDF hazırlanıyor: ${prod.display_code} (${i + 1} / ${filteredProducts.length})`
+            `Tekli PDF hazırlanıyor: ${processedCards} / ${totalCards} kart (%${pct})`
           )
-
-          const page = pdfDoc.addPage([pageSizePt, pageSizePt])
-
-          // 1. Full-bleed template across 100x100mm page
-          page.drawImage(embeddedTemplate, {
-            x: 0,
-            y: 0,
-            width: pageSizePt,
-            height: pageSizePt,
-          })
-
-          // 2. White cover rectangle over placeholder QR
-          page.drawRectangle({
-            x: boxXPt,
-            y: boxYPt,
-            width: boxWidthPt,
-            height: boxHeightPt,
-            color: rgb(1, 1, 1),
-          })
-
-          // 3. 1200x1200px high-DPI PNG QR code (Level H)
-          const targetUrl = `${siteUrl}/r/${prod.product_code}`
-          const qrDataUrl = await QRCode.toDataURL(targetUrl, {
-            errorCorrectionLevel: 'H',
-            margin: 1,
-            width: 1200,
-            color: {
-              dark: '#000000',
-              light: '#ffffff',
-            },
-          })
-
-          const qrBase64 = qrDataUrl.split(',')[1]
-          const qrBinary = Uint8Array.from(atob(qrBase64), (c) =>
-            c.charCodeAt(0)
-          )
-          const embeddedQr = await pdfDoc.embedPng(qrBinary)
-
-          page.drawImage(embeddedQr, {
-            x: boxXPt,
-            y: boxYPt,
-            width: boxWidthPt,
-            height: boxHeightPt,
-          })
-
-          // 4. Serial number safely inside 4mm inner safe zone (>= 6mm from page edge)
-          page.drawText(prod.display_code, {
-            x: (BLEED_MM + TRIM_MM - 15) * MM_TO_PT,
-            y: (BLEED_MM + 5) * MM_TO_PT,
-            size: 6,
-            font: helveticaFont,
-            color: rgb(0.15, 0.15, 0.16),
-          })
-
-          // 5. Crisp 0.25pt hairline crop marks at exact 96x96mm trim corners
-          drawCropMarks(
-            page,
-            bleedPt,
-            bleedPt,
-            trimSizePt,
-            trimSizePt,
-            1.6 * MM_TO_PT,
-            0.3 * MM_TO_PT
-          )
+          // Yield to main thread every 10 cards so UI remains responsive & GC can collect buffers
+          await yieldToMainThread()
         }
       } else {
         // A3 Imposition Sheet: 297mm x 420mm, 3 columns x 4 rows = 12 cards/page
@@ -485,21 +563,26 @@ export default function PrintExportModal({
         const perPage = cols * rows
         const gapXMm = 2
         const gapYMm = 4
-        const marginXMm = (A3_WIDTH_MM - (cols * TRIM_MM + (cols - 1) * gapXMm)) / 2 // 2.5mm
-        const marginYMm = (A3_HEIGHT_MM - (rows * TRIM_MM + (rows - 1) * gapYMm)) / 2 // 12mm
+        const marginXMm =
+          (A3_WIDTH_MM - (cols * TRIM_MM + (cols - 1) * gapXMm)) / 2
+        const marginYMm =
+          (A3_HEIGHT_MM - (rows * TRIM_MM + (rows - 1) * gapYMm)) / 2
         const cellBleedMm = 1
         const cellBleedPt = cellBleedMm * MM_TO_PT
 
-        const totalPages = Math.ceil(filteredProducts.length / perPage)
+        const totalPages = Math.ceil(totalCards / perPage)
 
         for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+          if (cancelExportRef.current) {
+            throw new Error('PDF oluşturma kullanıcı tarafından iptal edildi.')
+          }
+
           const page = pdfDoc.addPage([pageW, pageH])
           const chunk = filteredProducts.slice(
             pIdx * perPage,
             (pIdx + 1) * perPage
           )
 
-          // Sheet header inside top 12mm margin
           page.drawText(
             `NFCPATCH A3 Matbaa Montaj (297x420mm • 96x96mm Kartlar) — Sayfa ${pIdx + 1}/${totalPages}`,
             {
@@ -512,12 +595,11 @@ export default function PrintExportModal({
           )
 
           for (let slot = 0; slot < chunk.length; slot++) {
-            const prod = chunk[slot]
-            const globalIdx = pIdx * perPage + slot + 1
-            setPdfProgress(
-              `A3 Montaj hazırlanıyor: ${prod.display_code} (${globalIdx} / ${filteredProducts.length})`
-            )
+            if (cancelExportRef.current) {
+              throw new Error('PDF oluşturma kullanıcı tarafından iptal edildi.')
+            }
 
+            const prod = chunk[slot]
             const col = slot % cols
             const row = Math.floor(slot / cols)
 
@@ -528,7 +610,6 @@ export default function PrintExportModal({
             const trimLeftPt = trimLeftMm * MM_TO_PT
             const trimBottomPt = trimBottomMm * MM_TO_PT
 
-            // Draw template with 1mm bleed around each 96x96mm slot
             page.drawImage(embeddedTemplate, {
               x: trimLeftPt - cellBleedPt,
               y: trimBottomPt - cellBleedPt,
@@ -548,22 +629,13 @@ export default function PrintExportModal({
               color: rgb(1, 1, 1),
             })
 
-            const targetUrl = `${siteUrl}/r/${prod.product_code}`
-            const qrDataUrl = await QRCode.toDataURL(targetUrl, {
-              errorCorrectionLevel: 'H',
-              margin: 1,
-              width: 1200,
-              color: {
-                dark: '#000000',
-                light: '#ffffff',
-              },
-            })
-
-            const qrBase64 = qrDataUrl.split(',')[1]
-            const qrBinary = Uint8Array.from(atob(qrBase64), (c) =>
-              c.charCodeAt(0)
+            const targetUrl = `${siteUrl}/r/${prod.product_code}?s=qr`
+            const qrBytes = await renderQrPngBytes(
+              offscreenCanvas,
+              targetUrl,
+              qrPixelSize
             )
-            const embeddedQr = await pdfDoc.embedPng(qrBinary)
+            const embeddedQr = await pdfDoc.embedPng(qrBytes)
 
             page.drawImage(embeddedQr, {
               x: boxXPt,
@@ -589,12 +661,40 @@ export default function PrintExportModal({
               1.4 * MM_TO_PT,
               0.2 * MM_TO_PT
             )
+
+            processedCards += 1
+
+            // Yield every MICRO_BATCH_SIZE (10) cards even mid-page for ultra-smooth UI
+            if (
+              processedCards % MICRO_BATCH_SIZE === 0 ||
+              processedCards === totalCards
+            ) {
+              const pct = Math.min(
+                95,
+                Math.round((processedCards / totalCards) * 95)
+              )
+              setPdfProgressPct(pct)
+              setPdfProgress(
+                `A3 Montaj hazırlanıyor: ${processedCards} / ${totalCards} kart (%${pct})`
+              )
+              await yieldToMainThread()
+            }
           }
         }
       }
 
-      setPdfProgress('PDF dosyası kaydediliyor...')
+      if (cancelExportRef.current) {
+        throw new Error('PDF oluşturma kullanıcı tarafından iptal edildi.')
+      }
+
+      setPdfProgressPct(97)
+      setPdfProgress('PDF dosyası sıkıştırılıp kaydediliyor (%97)...')
+      await yieldToMainThread()
+
       const pdfBytes = await pdfDoc.save()
+      setPdfProgressPct(100)
+      setPdfProgress('İndirme başlatılıyor (%100)...')
+
       const blob = new Blob([pdfBytes.buffer as ArrayBuffer], {
         type: 'application/pdf',
       })
@@ -610,13 +710,13 @@ export default function PrintExportModal({
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
 
       setFeedback({
         type: 'success',
         message: `${filteredProducts.length} kartlık ${
           layoutMode === 'a3' ? 'A3 Matbaa Montaj' : 'Tekli Kesim Çizgili'
-        } PDF (${filename}) indirildi.`,
+        } PDF (${filename}) başarıyla indirildi.`,
       })
     } catch (err) {
       const msg =
@@ -626,6 +726,9 @@ export default function PrintExportModal({
         message: msg,
       })
     } finally {
+      // Immediately free offscreen canvas GPU/RAM backing buffer
+      offscreenCanvas.width = 0
+      offscreenCanvas.height = 0
       setGeneratingPdf(false)
       setPdfProgress(null)
     }
@@ -644,9 +747,10 @@ export default function PrintExportModal({
       process.env.NEXT_PUBLIC_SITE_URL || 'https://nfcpatch.link'
     ).replace(/\/$/, '')
 
-    const header = 'product_code,display_code,redirect_url,nfc_url,nfc_type,status'
+    const header =
+      'product_code,display_code,redirect_url,nfc_url,nfc_type,status'
     const rows = filteredProducts.map((p) => {
-      const redirectUrl = `${siteUrl}/r/${p.product_code}`
+      const redirectUrl = `${siteUrl}/r/${p.product_code}?s=qr`
       const nfcUrl = `${siteUrl}/r/${p.product_code}?s=nfc`
       return `${p.product_code},${p.display_code},${redirectUrl},${nfcUrl},${p.nfc_type},${p.status}`
     })
@@ -664,7 +768,7 @@ export default function PrintExportModal({
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
 
     setFeedback({
       type: 'success',
@@ -687,402 +791,455 @@ export default function PrintExportModal({
               Matbaa Baskı Çıktısı (PDF &amp; CSV)
             </h2>
             <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
-              96×96 mm net kesim • 2 mm taşma payı (bleed) • 0.25pt kesim çizgileri • 1200px 300+ DPI QR
+              96×96 mm net kesim • 2 mm taşma payı • Bellek dostu mikro-parti motoru (10&apos;lu akış)
             </p>
           </div>
         </div>
         {!standalone && (
           <button
             type="button"
+            disabled={generatingPdf}
             onClick={onClose}
-            className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1.5 rounded-lg hover:bg-black/[0.05] dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa] p-1.5 rounded-lg hover:bg-black/[0.05] dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-40"
           >
             <X className="w-5 h-5" />
           </button>
         )}
       </div>
 
-      {/* Body */}
-      <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Layout Mode, Range Selector & Calibration */}
-        <div className="lg:col-span-6 space-y-4">
-          {/* 0. PDF Layout Mode */}
-          <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-zinc-300">
-              1. Baskı Düzeni (Layout)
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setLayoutMode('single')}
-                className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
-                  layoutMode === 'single'
-                    ? 'bg-white dark:bg-[#18181b] border-[#10b981] ring-1 ring-[#10b981]/30'
-                    : 'bg-white/60 dark:bg-[#18181b]/50 border-black/[0.08] dark:border-zinc-800 hover:border-black/20 dark:hover:border-zinc-700'
-                }`}
-              >
-                <Square className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
-                    Tekli Kart PDF
-                  </div>
-                  <div className="text-[11px] text-[#6e6e73] dark:text-zinc-400">
-                    96×96 mm + 2mm Taşma &amp; Kesim Çizgili (100×100 mm)
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLayoutMode('a3')}
-                className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
-                  layoutMode === 'a3'
-                    ? 'bg-white dark:bg-[#18181b] border-[#10b981] ring-1 ring-[#10b981]/30'
-                    : 'bg-white/60 dark:bg-[#18181b]/50 border-black/[0.08] dark:border-zinc-800 hover:border-black/20 dark:hover:border-zinc-700'
-                }`}
-              >
-                <LayoutGrid className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
-                    A3 Matbaa Montaj PDF
-                  </div>
-                  <div className="text-[11px] text-[#6e6e73] dark:text-zinc-400">
-                    297×420 mm • Sayfada 12 Kart (3×4 Dizilim)
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* 2. Product Range Selector */}
-          <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3.5">
-            <div className="flex items-center justify-between">
+      {loadingProducts ? (
+        <div className="p-16 flex flex-col items-center justify-center gap-3 text-[#6e6e73] dark:text-zinc-400">
+          <Loader2 className="w-7 h-7 animate-spin text-[#10b981]" />
+          <p className="text-xs font-medium">
+            Baskı envanter listesi hazırlanıyor...
+          </p>
+        </div>
+      ) : (
+        /* Body */
+        <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Column: Layout Mode, Range Selector & Calibration */}
+          <div className="lg:col-span-6 space-y-4">
+            {/* 1. PDF Layout Mode */}
+            <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-zinc-300">
-                2. Ürün Kapsamı ve Filtre
+                1. Baskı Düzeni (Layout)
               </h3>
-              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[#10b981] border border-emerald-200 dark:border-emerald-500/20">
-                {filteredProducts.length} Kart Seçili
-              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={generatingPdf}
+                  onClick={() => setLayoutMode('single')}
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                    layoutMode === 'single'
+                      ? 'bg-white dark:bg-[#18181b] border-[#10b981] ring-1 ring-[#10b981]/30'
+                      : 'bg-white/60 dark:bg-[#18181b]/50 border-black/[0.08] dark:border-zinc-800 hover:border-black/20 dark:hover:border-zinc-700'
+                  }`}
+                >
+                  <Square className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+                      Tekli Kart PDF
+                    </div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-zinc-400">
+                      96×96 mm + 2mm Taşma &amp; Kesim Çizgili (100×100 mm)
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={generatingPdf}
+                  onClick={() => setLayoutMode('a3')}
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                    layoutMode === 'a3'
+                      ? 'bg-white dark:bg-[#18181b] border-[#10b981] ring-1 ring-[#10b981]/30'
+                      : 'bg-white/60 dark:bg-[#18181b]/50 border-black/[0.08] dark:border-zinc-800 hover:border-black/20 dark:hover:border-zinc-700'
+                  }`}
+                >
+                  <LayoutGrid className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#fafafa]">
+                      A3 Matbaa Montaj PDF
+                    </div>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-zinc-400">
+                      297×420 mm • Sayfada 12 Kart (3×4 Dizilim)
+                    </div>
+                  </div>
+                </button>
+              </div>
             </div>
 
-            {/* Scope Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#18181b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setScopeMode('all')}
-                className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  scopeMode === 'all'
-                    ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
-                    : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
-                }`}
-              >
-                Tümü ({products.length})
-              </button>
-              <button
-                type="button"
-                disabled={selectedProductIds.length === 0}
-                onClick={() => setScopeMode('selected')}
-                className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                  scopeMode === 'selected'
-                    ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
-                    : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
-                }`}
-              >
-                Seçilenler ({selectedProductIds.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setScopeMode('range')}
-                className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  scopeMode === 'range'
-                    ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
-                    : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
-                }`}
-              >
-                Kod Aralığı
-              </button>
-            </div>
-
-            {scopeMode === 'range' && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
-                    Başlangıç Kodu (Örn: 0001)
-                  </label>
-                  <input
-                    type="text"
-                    value={startCode}
-                    onChange={(e) => setStartCode(e.target.value)}
-                    placeholder="0001"
-                    className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono focus:border-[#10b981] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
-                    Bitiş Kodu (Örn: 0010)
-                  </label>
-                  <input
-                    type="text"
-                    value={endCode}
-                    onChange={(e) => setEndCode(e.target.value)}
-                    placeholder="0010"
-                    className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono focus:border-[#10b981] focus:outline-none"
-                  />
-                </div>
-              </div>
-            )}
-
-            {scopeMode !== 'selected' && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
-                    Durum Filtresi
-                  </label>
-                  <select
-                    value={statusFilter}
-                    onChange={(e) =>
-                      setStatusFilter(
-                        e.target.value as
-                          | 'all'
-                          | 'unassigned'
-                          | 'active'
-                          | 'disabled'
-                      )
-                    }
-                    className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-[#1d1d1f] dark:text-[#fafafa] focus:border-[#10b981] focus:outline-none"
-                  >
-                    <option value="all">Tümü (All)</option>
-                    <option value="unassigned">Boşta (Unassigned)</option>
-                    <option value="active">Aktif (Active)</option>
-                    <option value="disabled">Pasif (Disabled)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
-                    NFC Çip Tipi
-                  </label>
-                  <select
-                    value={nfcTypeFilter}
-                    onChange={(e) =>
-                      setNfcTypeFilter(
-                        e.target.value as 'all' | 'standard' | 'anti_metal'
-                      )
-                    }
-                    className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-[#1d1d1f] dark:text-[#fafafa] focus:border-[#10b981] focus:outline-none"
-                  >
-                    <option value="all">Tümü</option>
-                    <option value="standard">Standart NTAG213</option>
-                    <option value="anti_metal">Anti-Metal NTAG213</option>
-                  </select>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* 3. Alignment Calibration Controls */}
-          <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3.5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-[#10b981]" />
+            {/* 2. Product Range Selector */}
+            <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-zinc-300">
-                  3. QR Kalibrasyonu (96×96 mm)
+                  2. Ürün Kapsamı ve Filtre
                 </h3>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleResetCalibration}
-                  className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Tam Hiza (22.8mm)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePreset32mm}
-                  className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                >
-                  <span>32mm × 32mm</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#6e6e73] dark:text-zinc-400">
-                    Yatay Konum — X Offset
-                  </span>
-                  <span className="font-mono text-[#10b981] font-medium">
-                    {xOffsetMm.toFixed(1)} mm ({(xOffsetMm * MM_TO_PT).toFixed(1)} pt)
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={15}
-                  max={55}
-                  step={0.1}
-                  value={xOffsetMm}
-                  onChange={(e) => setXOffsetMm(parseFloat(e.target.value))}
-                  className="w-full accent-[#10b981] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#6e6e73] dark:text-zinc-400">
-                    Dikey Konum — Y Offset (Üstten)
-                  </span>
-                  <span className="font-mono text-[#10b981] font-medium">
-                    {yOffsetMm.toFixed(1)} mm ({(yOffsetMm * MM_TO_PT).toFixed(1)} pt)
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={15}
-                  max={55}
-                  step={0.1}
-                  value={yOffsetMm}
-                  onChange={(e) => setYOffsetMm(parseFloat(e.target.value))}
-                  className="w-full accent-[#10b981] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#6e6e73] dark:text-zinc-400">
-                    QR &amp; Beyaz Kutu Boyutu
-                  </span>
-                  <span className="font-mono text-[#10b981] font-medium">
-                    {qrBoxSizeMm.toFixed(1)} mm × {qrBoxSizeMm.toFixed(1)} mm
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={16}
-                  max={45}
-                  step={0.1}
-                  value={qrBoxSizeMm}
-                  onChange={(e) => setQrBoxSizeMm(parseFloat(e.target.value))}
-                  className="w-full accent-[#10b981] cursor-pointer"
-                />
-              </div>
-            </div>
-
-            <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 leading-relaxed bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg p-2.5">
-              Kesim çizgileri `96×96 mm` net trim köşelerine `0.25pt` olarak basılır. `6pt Helvetica` seri numarası (`{previewProduct.display_code}`) `4 mm` iç güvenli alanda (`&gt;= 6 mm` sayfa kenarından içeride) konumlandırılır.
-            </div>
-          </div>
-
-          {feedback && (
-            <div
-              className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl text-xs border ${
-                feedback.type === 'success'
-                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-          )}
-
-          {/* Export Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <button
-              type="button"
-              disabled={generatingPdf || filteredProducts.length === 0}
-              onClick={handleExportPdf}
-              className="flex items-center justify-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
-            >
-              {generatingPdf ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="truncate">{pdfProgress || 'Üretiliyor...'}</span>
-                </>
-              ) : (
-                <>
-                  <FileDown className="w-4 h-4" />
-                  <span>
-                    {layoutMode === 'a3' ? 'A3 Montaj PDF' : 'Tekli Matbaa PDF'} ({filteredProducts.length})
-                  </span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              disabled={generatingPdf || filteredProducts.length === 0}
-              onClick={handleExportCsv}
-              className="flex items-center justify-center gap-2 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 disabled:opacity-50 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-[#10b981]" />
-              <span>Envanter CSV İndir</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Right Column: Live HTML5 Canvas Preview */}
-        <div className="lg:col-span-6 flex flex-col items-center justify-between bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3">
-          <div className="w-full flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#1d1d1f] dark:text-zinc-300">
-              Canlı Kesim &amp; Taşma Önizlemesi ({previewProduct.display_code})
-            </span>
-            {filteredProducts.length > 1 && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={previewIndex <= 0}
-                  onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}
-                  className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
-                >
-                  ‹ Önceki
-                </button>
-                <span className="text-[#6e6e73] dark:text-zinc-500 font-mono">
-                  {previewIndex + 1}/{filteredProducts.length}
+                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[#10b981] border border-emerald-200 dark:border-emerald-500/20">
+                  {filteredProducts.length} Kart Seçili
                 </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#18181b] p-1 rounded-xl border border-black/[0.08] dark:border-zinc-800">
                 <button
                   type="button"
-                  disabled={previewIndex >= filteredProducts.length - 1}
-                  onClick={() =>
-                    setPreviewIndex((i) =>
-                      Math.min(filteredProducts.length - 1, i + 1)
-                    )
-                  }
-                  className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
+                  disabled={generatingPdf}
+                  onClick={() => setScopeMode('all')}
+                  className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    scopeMode === 'all'
+                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+                  }`}
                 >
-                  Sonraki ›
+                  Tümü ({products.length})
                 </button>
+                <button
+                  type="button"
+                  disabled={generatingPdf || selectedProductIds.length === 0}
+                  onClick={() => setScopeMode('selected')}
+                  className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
+                    scopeMode === 'selected'
+                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+                  }`}
+                >
+                  Seçilenler ({selectedProductIds.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={generatingPdf}
+                  onClick={() => setScopeMode('range')}
+                  className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    scopeMode === 'range'
+                      ? 'bg-[#10b981] text-white dark:text-zinc-950 font-semibold'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-[#fafafa]'
+                  }`}
+                >
+                  Kod Aralığı
+                </button>
+              </div>
+
+              {scopeMode === 'range' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
+                      Başlangıç Kodu (Örn: 0001)
+                    </label>
+                    <input
+                      type="text"
+                      disabled={generatingPdf}
+                      value={startCode}
+                      onChange={(e) => setStartCode(e.target.value)}
+                      placeholder="0001"
+                      className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono focus:border-[#10b981] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
+                      Bitiş Kodu (Örn: 0100)
+                    </label>
+                    <input
+                      type="text"
+                      disabled={generatingPdf}
+                      value={endCode}
+                      onChange={(e) => setEndCode(e.target.value)}
+                      placeholder="0100"
+                      className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#fafafa] font-mono focus:border-[#10b981] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {scopeMode !== 'selected' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
+                      Durum Filtresi
+                    </label>
+                    <select
+                      disabled={generatingPdf}
+                      value={statusFilter}
+                      onChange={(e) =>
+                        setStatusFilter(
+                          e.target.value as
+                            | 'all'
+                            | 'unassigned'
+                            | 'active'
+                            | 'disabled'
+                        )
+                      }
+                      className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-[#1d1d1f] dark:text-[#fafafa] focus:border-[#10b981] focus:outline-none"
+                    >
+                      <option value="all">Tümü (All)</option>
+                      <option value="unassigned">Boşta (Unassigned)</option>
+                      <option value="active">Aktif (Active)</option>
+                      <option value="disabled">Pasif (Disabled)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#6e6e73] dark:text-zinc-400 mb-1">
+                      NFC Çip Tipi
+                    </label>
+                    <select
+                      disabled={generatingPdf}
+                      value={nfcTypeFilter}
+                      onChange={(e) =>
+                        setNfcTypeFilter(
+                          e.target.value as 'all' | 'standard' | 'anti_metal'
+                        )
+                      }
+                      className="w-full bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-[#1d1d1f] dark:text-[#fafafa] focus:border-[#10b981] focus:outline-none"
+                    >
+                      <option value="all">Tümü</option>
+                      <option value="standard">Standart NTAG213</option>
+                      <option value="anti_metal">Anti-Metal NTAG213</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Alignment Calibration Controls */}
+            <div className="bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-[#10b981]" />
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-zinc-300">
+                    3. QR Kalibrasyonu (96×96 mm)
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={generatingPdf}
+                    onClick={handleResetCalibration}
+                    className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Tam Hiza (22.8mm)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={generatingPdf}
+                    onClick={handlePreset32mm}
+                    className="inline-flex items-center gap-1 text-[11px] bg-white dark:bg-[#18181b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 text-[#1d1d1f] dark:text-zinc-300 border border-black/[0.08] dark:border-zinc-800 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <span>32mm × 32mm</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-[#6e6e73] dark:text-zinc-400">
+                      Yatay Konum — X Offset
+                    </span>
+                    <span className="font-mono text-[#10b981] font-medium">
+                      {xOffsetMm.toFixed(1)} mm ({(xOffsetMm * MM_TO_PT).toFixed(1)} pt)
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    disabled={generatingPdf}
+                    min={15}
+                    max={55}
+                    step={0.1}
+                    value={xOffsetMm}
+                    onChange={(e) => setXOffsetMm(parseFloat(e.target.value))}
+                    className="w-full accent-[#10b981] cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-[#6e6e73] dark:text-zinc-400">
+                      Dikey Konum — Y Offset (Üstten)
+                    </span>
+                    <span className="font-mono text-[#10b981] font-medium">
+                      {yOffsetMm.toFixed(1)} mm ({(yOffsetMm * MM_TO_PT).toFixed(1)} pt)
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    disabled={generatingPdf}
+                    min={15}
+                    max={55}
+                    step={0.1}
+                    value={yOffsetMm}
+                    onChange={(e) => setYOffsetMm(parseFloat(e.target.value))}
+                    className="w-full accent-[#10b981] cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-[#6e6e73] dark:text-zinc-400">
+                      QR &amp; Beyaz Kutu Boyutu
+                    </span>
+                    <span className="font-mono text-[#10b981] font-medium">
+                      {qrBoxSizeMm.toFixed(1)} mm × {qrBoxSizeMm.toFixed(1)} mm
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    disabled={generatingPdf}
+                    min={16}
+                    max={45}
+                    step={0.1}
+                    value={qrBoxSizeMm}
+                    onChange={(e) => setQrBoxSizeMm(parseFloat(e.target.value))}
+                    className="w-full accent-[#10b981] cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="text-[11px] text-[#6e6e73] dark:text-zinc-500 leading-relaxed bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 rounded-lg p-2.5">
+                Kesim çizgileri 96×96 mm net trim köşelerine 0.25pt olarak basılır. 6pt Helvetica seri numarası ({previewProduct.display_code}) 4 mm iç güvenli alanda konumlandırılır.
+              </div>
+            </div>
+
+            {/* Live Progress Bar (%0 - %100) */}
+            {generatingPdf && (
+              <div className="bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 rounded-xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[#1d1d1f] dark:text-zinc-200 truncate">
+                    {pdfProgress || 'PDF hazırlanıyor...'}
+                  </span>
+                  <span className="font-mono font-bold text-[#10b981] tabular-nums shrink-0">
+                    %{pdfProgressPct}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-black/[0.08] dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className="h-full bg-[#10b981] transition-all duration-200 rounded-full"
+                    style={{ width: `${pdfProgressPct}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-[#6e6e73] dark:text-zinc-400">
+                  <span>Her {MICRO_BATCH_SIZE} kartta bellek optimize ediliyor</span>
+                  <button
+                    type="button"
+                    onClick={handleCancelExport}
+                    className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline font-medium cursor-pointer"
+                  >
+                    <StopCircle className="w-3.5 h-3.5" />
+                    <span>İptal Et</span>
+                  </button>
+                </div>
               </div>
             )}
-          </div>
 
-          <div className="relative w-full max-w-[380px] aspect-square rounded-xl overflow-hidden border border-black/[0.08] dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner flex items-center justify-center">
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_PX}
-              height={CANVAS_PX}
-              className="w-full h-full object-contain"
-            />
-          </div>
+            {feedback && (
+              <div
+                className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl text-xs border ${
+                  feedback.type === 'success'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {feedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
+                )}
+                <span>{feedback.message}</span>
+              </div>
+            )}
 
-          <div className="w-full bg-white dark:bg-[#18181b] border border-emerald-200 dark:border-emerald-500/25 rounded-xl p-3 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#6e6e73] dark:text-zinc-400 font-medium">
-                Kırmızı Kesik Çizgi = 96×96 mm Trim • Dış Alan = 2 mm Bleed
-              </span>
-              <span className="text-[#10b981] font-semibold">300+ DPI</span>
+            {/* Export Buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                disabled={generatingPdf || filteredProducts.length === 0}
+                onClick={handleExportPdf}
+                className="flex items-center justify-center gap-2 bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white dark:text-zinc-950 font-semibold py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              >
+                {generatingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Üretiliyor (%{pdfProgressPct})</span>
+                  </>
+                ) : (
+                  <>
+                    <FileDown className="w-4 h-4" />
+                    <span>
+                      {layoutMode === 'a3' ? 'A3 Montaj PDF' : 'Tekli Matbaa PDF'} ({filteredProducts.length})
+                    </span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={generatingPdf || filteredProducts.length === 0}
+                onClick={handleExportCsv}
+                className="flex items-center justify-center gap-2 bg-[#f5f5f7] dark:bg-[#09090b] hover:bg-[#e8e8ed] dark:hover:bg-zinc-800 disabled:opacity-50 text-[#1d1d1f] dark:text-[#fafafa] border border-black/[0.08] dark:border-zinc-800 font-medium py-3 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#10b981]" />
+                <span>Envanter CSV İndir</span>
+              </button>
             </div>
-            <div className="font-mono text-xs text-[#059669] dark:text-emerald-300 break-all">
-              https://nfcpatch.link/r/{previewProduct.product_code}
+          </div>
+
+          {/* Right Column: Live HTML5 Canvas Preview */}
+          <div className="lg:col-span-6 flex flex-col items-center justify-between bg-[#f5f5f7] dark:bg-[#09090b] border border-black/[0.08] dark:border-zinc-800 rounded-xl p-4 space-y-3">
+            <div className="w-full flex items-center justify-between text-xs">
+              <span className="font-semibold text-[#1d1d1f] dark:text-zinc-300">
+                Canlı Kesim &amp; Taşma Önizlemesi ({previewProduct.display_code})
+              </span>
+              {filteredProducts.length > 1 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={previewIndex <= 0}
+                    onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}
+                    className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
+                  >
+                    ‹ Önceki
+                  </button>
+                  <span className="text-[#6e6e73] dark:text-zinc-500 font-mono">
+                    {previewIndex + 1}/{filteredProducts.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={previewIndex >= filteredProducts.length - 1}
+                    onClick={() =>
+                      setPreviewIndex((i) =>
+                        Math.min(filteredProducts.length - 1, i + 1)
+                      )
+                    }
+                    className="px-2 py-0.5 rounded bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-zinc-800 text-[#1d1d1f] dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
+                  >
+                    Sonraki ›
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="relative w-full max-w-[380px] aspect-square rounded-xl overflow-hidden border border-black/[0.08] dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner flex items-center justify-center">
+              <canvas
+                ref={canvasRef}
+                width={CANVAS_PX}
+                height={CANVAS_PX}
+                className="w-full h-full object-contain"
+              />
+            </div>
+
+            <div className="w-full bg-white dark:bg-[#18181b] border border-emerald-200 dark:border-emerald-500/25 rounded-xl p-3 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#6e6e73] dark:text-zinc-400 font-medium">
+                  Kırmızı Kesik Çizgi = 96×96 mm Trim • Dış Alan = 2 mm Bleed
+                </span>
+                <span className="text-[#10b981] font-semibold">300+ DPI</span>
+              </div>
+              <div className="font-mono text-xs text-[#059669] dark:text-emerald-300 break-all">
+                https://nfcpatch.link/r/{previewProduct.product_code}?s=qr
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 
@@ -1095,7 +1252,12 @@ export default function PrintExportModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div
+      className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !generatingPdf) onClose()
+      }}
+    >
       {content}
     </div>
   )

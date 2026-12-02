@@ -423,28 +423,30 @@ export default function DashboardPage() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo-light.png"
+                src="/logo.png"
                 alt="NFCPATCH"
-                className="h-7 w-auto object-contain block dark:hidden"
+                className="h-9 w-auto object-contain block dark:hidden"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo.png"
+                src="/logo-dark.png"
                 alt="NFCPATCH"
-                className="h-7 w-auto object-contain hidden dark:block"
+                className="h-9 w-auto object-contain hidden dark:block"
               />
-              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400">
-                v2
-              </span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => handleSelectView('overview')}
               title="NFCPATCH"
-              className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 flex items-center justify-center font-mono font-bold text-xs mx-auto cursor-pointer"
+              className="w-9 h-9 rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-center mx-auto cursor-pointer"
             >
-              NP
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icon.png"
+                alt="NFCPATCH"
+                className="w-full h-full object-cover"
+              />
             </button>
           )}
 
@@ -593,19 +595,16 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logo-light.png"
+                  src="/logo.png"
                   alt="NFCPATCH"
-                  className="h-7 w-auto object-contain block dark:hidden"
+                  className="h-9 w-auto object-contain block dark:hidden"
                 />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logo.png"
+                  src="/logo-dark.png"
                   alt="NFCPATCH"
-                  className="h-7 w-auto object-contain hidden dark:block"
+                  className="h-9 w-auto object-contain hidden dark:block"
                 />
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-500">
-                  v2
-                </span>
               </div>
               <button
                 type="button"

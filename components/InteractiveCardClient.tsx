@@ -293,15 +293,15 @@ export default function InteractiveCardClient({
         <div className="flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logo-light.png"
+            src="/logo.png"
             alt="NFCPATCH"
-            className="h-7 w-auto object-contain block dark:hidden"
+            className="h-9 w-auto object-contain block dark:hidden"
           />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logo.png"
+            src="/logo-dark.png"
             alt="NFCPATCH"
-            className="h-7 w-auto object-contain hidden dark:block"
+            className="h-9 w-auto object-contain hidden dark:block"
           />
         </div>
         <ThemeToggle />

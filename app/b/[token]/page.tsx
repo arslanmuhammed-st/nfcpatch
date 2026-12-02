@@ -160,15 +160,15 @@ export default async function BusinessPortalPage({
             <Link href="/" className="flex items-center shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo-light.png"
+                src="/logo.png"
                 alt="NFCPATCH"
-                className="h-8 w-auto object-contain block dark:hidden"
+                className="h-9 w-auto object-contain block dark:hidden"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo.png"
+                src="/logo-dark.png"
                 alt="NFCPATCH"
-                className="h-8 w-auto object-contain hidden dark:block"
+                className="h-9 w-auto object-contain hidden dark:block"
               />
             </Link>
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[#059669] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/25">

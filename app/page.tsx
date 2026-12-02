@@ -265,15 +265,15 @@ export default function HomePage() {
           <Link href="/" className="flex items-center shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logo-light.png"
+              src="/logo.png"
               alt="NFCPATCH"
-              className="h-8 w-auto object-contain block dark:hidden"
+              className="h-9 w-auto object-contain block dark:hidden"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logo.png"
+              src="/logo-dark.png"
               alt="NFCPATCH"
-              className="h-8 w-auto object-contain hidden dark:block"
+              className="h-9 w-auto object-contain hidden dark:block"
             />
           </Link>
 
@@ -824,15 +824,15 @@ export default function HomePage() {
             <Link href="/" className="inline-flex items-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo-light.png"
+                src="/logo.png"
                 alt="NFCPATCH"
-                className="h-8 w-auto object-contain block dark:hidden"
+                className="h-9 w-auto object-contain block dark:hidden"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo.png"
+                src="/logo-dark.png"
                 alt="NFCPATCH"
-                className="h-8 w-auto object-contain hidden dark:block"
+                className="h-9 w-auto object-contain hidden dark:block"
               />
             </Link>
             <p className="text-xs text-[#5c5e66] dark:text-zinc-500 leading-relaxed">

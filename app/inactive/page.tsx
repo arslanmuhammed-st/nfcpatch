@@ -18,15 +18,15 @@ export default function InactivePage() {
           <div className="space-y-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logo-light.png"
+              src="/logo.png"
               alt="NFCPATCH"
-              className="h-8 w-auto object-contain mx-auto block dark:hidden"
+              className="h-9 w-auto object-contain mx-auto block dark:hidden"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logo.png"
+              src="/logo-dark.png"
               alt="NFCPATCH"
-              className="h-8 w-auto object-contain mx-auto hidden dark:block"
+              className="h-9 w-auto object-contain mx-auto hidden dark:block"
             />
             <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#111114] dark:text-[#fafafa] pt-2">
               Bu ürün henüz aktive edilmedi

@@ -18,8 +18,12 @@ export const metadata: Metadata = {
   description:
     "Google Yorumlar, Instagram, WhatsApp, IBAN, Sahibinden ve Çoklu Link için 10×10 cm pleksi akıllı NFC + QR çözümleri ve işletme yönetim paneli.",
   icons: {
-    icon: "/icon.png?v=2",
-    apple: "/icon.png?v=2",
+    icon: [
+      { url: "/icon.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    shortcut: "/icon.png",
+    apple: "/apple-touch-icon.png",
   },
 };
 

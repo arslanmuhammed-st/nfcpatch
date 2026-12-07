@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { createClient } from '@/utils/supabase/server'
-import InteractiveCardClient from '@/components/InteractiveCardClient'
-import { CardPayload } from '@/types/database'
-import { getSafeCardType, normalizeSafeHttpUrl } from '@/utils/cards'
+import { ROUTES } from '@shared/constants'
+import { resolveInteractiveCard } from '@backend/services/redirect.service'
+import IbanCardView from '@frontend/components/public-card/IbanCardView'
+import MultiLinkCardView from '@frontend/components/public-card/MultiLinkCardView'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,65 +25,33 @@ export default async function InteractiveCardPage({
   params: Promise<{ code: string }>
 }) {
   const { code } = await params
-  const cleanCode = (code || '').trim()
+  const resolution = await resolveInteractiveCard(code)
 
-  if (!cleanCode) {
-    redirect('/inactive')
+  if (resolution.kind === 'inactive') {
+    redirect(ROUTES.INACTIVE)
   }
 
-  const supabase = await createClient()
+  if (resolution.kind === 'redirect') {
+    redirect(resolution.url)
+  }
 
-  const { data: product, error } = await supabase
-    .from('products')
-    .select(
-      `
-      id,
-      product_code,
-      display_code,
-      status,
-      card_type,
-      target_url,
-      card_payload,
-      businesses (
-        id,
-        business_name,
-        google_review_url,
-        city
-      )
-    `
+  if (resolution.cardType === 'iban') {
+    return (
+      <IbanCardView
+        displayCode={resolution.displayCode}
+        businessName={resolution.businessName}
+        businessCity={resolution.businessCity}
+        payload={resolution.payload}
+      />
     )
-    .eq('product_code', cleanCode)
-    .maybeSingle()
-
-  if (error || !product || product.status !== 'active') {
-    redirect('/inactive')
   }
-
-  const cardType = getSafeCardType(product.card_type)
-  const businessData = Array.isArray(product.businesses)
-    ? product.businesses[0]
-    : product.businesses
-
-  // If someone visits /c/[code] for a direct redirect card, send them straight to its target URL
-  if (cardType !== 'iban' && cardType !== 'multi_link') {
-    const target =
-      normalizeSafeHttpUrl(product.target_url) ||
-      normalizeSafeHttpUrl(businessData?.google_review_url)
-    if (target) {
-      redirect(target)
-    }
-    redirect('/inactive')
-  }
-
-  const payload = ((product.card_payload as CardPayload | null) || {}) as CardPayload
 
   return (
-    <InteractiveCardClient
-      displayCode={product.display_code}
-      cardType={cardType}
-      businessName={businessData?.business_name || null}
-      businessCity={businessData?.city || null}
-      payload={payload}
+    <MultiLinkCardView
+      displayCode={resolution.displayCode}
+      businessName={resolution.businessName}
+      businessCity={resolution.businessCity}
+      payload={resolution.payload}
     />
   )
 }

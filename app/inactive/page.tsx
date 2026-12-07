@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { QrCode, ShieldAlert } from 'lucide-react'
-import ThemeToggle from '@/components/ThemeToggle'
+import { ROUTES } from '@shared/constants'
+import ThemeToggle from '@frontend/components/ui/ThemeToggle'
 
 export default function InactivePage() {
   return (
@@ -45,7 +46,7 @@ export default function InactivePage() {
               Akıllı Yönlendirme Altyapısı
             </span>
             <Link
-              href="/login"
+              href={ROUTES.LOGIN}
               className="text-[#5c5e66] dark:text-zinc-400 hover:text-[#111114] dark:hover:text-[#fafafa] transition-colors font-medium"
             >
               Yönetici Girişi →

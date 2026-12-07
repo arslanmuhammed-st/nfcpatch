@@ -1,13 +1,10 @@
 import { type NextRequest } from 'next/server'
-import { updateSession } from '@/utils/supabase/middleware'
+import { updateAuthSession } from '@backend/auth/guard'
 
 export async function middleware(request: NextRequest) {
-  return await updateSession(request)
+  return await updateAuthSession(request)
 }
 
 export const config = {
-  matcher: [
-    '/dashboard/:path*',
-    '/login',
-  ],
+  matcher: ['/dashboard/:path*', '/login'],
 }
